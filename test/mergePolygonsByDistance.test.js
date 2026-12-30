@@ -72,6 +72,26 @@ describe('minDistanceBetweenPolygon', () => {
     assert.equal(distance.toFixed(2), '7.05');
   });
 
+  it('should use the real length of a degree of longitude far from the equator', () => {
+    // prettier-ignore
+    const triangle = [[[0, 60], [1, 61], [0, 61], [0, 60]]];
+    // prettier-ignore
+    const square = [[[0.6, 60.4], [0.61, 60.4], [0.61, 60.41], [0.6, 60.41], [0.6, 60.4]]];
+
+    const distance = minDistanceBetweenPolygon(triangle, square);
+
+    assert.equal(distance.toFixed(4), '9.3498');
+  });
+
+  it('should accept a point repeated twice in a row', () => {
+    // prettier-ignore
+    const repeated = [[[0, 45], [0.01, 45], [0.01, 45], [0.01, 45.01], [0, 45.01], [0, 45]]];
+
+    const distance = minDistanceBetweenPolygon(repeated, SQUARE_800M_EAST);
+
+    assert.equal(distance.toFixed(4), '0.7861');
+  });
+
   it('should measure across the antimeridian', () => {
     // prettier-ignore
     const west = [[[179.98, 0], [179.99, 0], [179.99, 0.01], [179.98, 0.01], [179.98, 0]]];
@@ -103,10 +123,10 @@ describe('getAllPoints', () => {
 });
 
 describe('mergePolygonsByDistance', () => {
-  it('should merge two polygons closer than maxDistance and keep the properties', async () => {
+  it('should merge two polygons closer than maxDistance', async () => {
     const feature = {
       type: 'Feature',
-      properties: { name: 'near' },
+      properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
     };
 
@@ -115,7 +135,7 @@ describe('mergePolygonsByDistance', () => {
     // prettier-ignore
     assert.deepEqual(result, {
       type: 'Feature',
-      properties: { name: 'near' },
+      properties: {},
       geometry: {
         type: 'MultiPolygon',
         coordinates: [
@@ -123,6 +143,18 @@ describe('mergePolygonsByDistance', () => {
         ],
       },
     });
+  });
+
+  it('should keep the properties', async () => {
+    const feature = {
+      type: 'Feature',
+      properties: { name: 'near' },
+      geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
+    };
+
+    const result = await mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 });
+
+    assert.deepEqual(result.properties, { name: 'near' });
   });
 
   it('should keep apart two polygons farther than maxDistance', async () => {
@@ -163,6 +195,61 @@ describe('mergePolygonsByDistance', () => {
     const result = await mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 100 });
 
     assert.equal(result.geometry.coordinates.length, 1);
+  });
+
+  it('should visit the neighbors of a polygon just found before the others', async () => {
+    // two rows of three squares: the order of the visit decides where the outline starts
+    // prettier-ignore
+    const squares = [
+      [[[0.06, 45.02], [0.07, 45.02], [0.07, 45.03], [0.06, 45.03], [0.06, 45.02]]],
+      [[[0.06, 45.04], [0.07, 45.04], [0.07, 45.05], [0.06, 45.05], [0.06, 45.04]]],
+      [[[0.04, 45.02], [0.05, 45.02], [0.05, 45.03], [0.04, 45.03], [0.04, 45.02]]],
+      [[[0.02, 45.04], [0.03, 45.04], [0.03, 45.05], [0.02, 45.05], [0.02, 45.04]]],
+      [[[0.04, 45.04], [0.05, 45.04], [0.05, 45.05], [0.04, 45.05], [0.04, 45.04]]],
+      [[[0.02, 45.02], [0.03, 45.02], [0.03, 45.03], [0.02, 45.03], [0.02, 45.02]]],
+    ];
+    const feature = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: squares } };
+
+    const result = await mergePolygonsByDistance(feature, { maxDistance: 1.2, maxEdge: 3 });
+
+    // prettier-ignore
+    assert.deepEqual(result.geometry.coordinates, [
+      [[
+        [0.02, 45.04], [0.02, 45.05], [0.03, 45.05], [0.04, 45.05], [0.05, 45.05], [0.06, 45.05], [0.07, 45.05], [0.07, 45.04], [0.07, 45.03],
+        [0.07, 45.02], [0.06, 45.02], [0.05, 45.02], [0.04, 45.02], [0.03, 45.02], [0.02, 45.02], [0.02, 45.03], [0.02, 45.04],
+      ]],
+    ]);
+  });
+
+  it('should use maxDistance + 1 when maxEdge is equal to maxDistance', async () => {
+    const feature = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
+    };
+
+    const result = await mergePolygonsByDistance(feature, { maxDistance: 1, maxEdge: 1 });
+
+    // prettier-ignore
+    assert.deepEqual(result.geometry.coordinates, [
+      [[[0.01, 45.01], [0.02, 45.01], [0.03, 45.01], [0.03, 45], [0.02, 45], [0.01, 45], [0, 45], [0, 45.01], [0.01, 45.01]]],
+    ]);
+  });
+
+  it('should read maxEdge in the given units', async () => {
+    // the sides are 1112 m long, more than maxEdge: the result is the convex outline
+    const feature = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
+    };
+
+    const result = await mergePolygonsByDistance(feature, { maxDistance: 900, maxEdge: 1000, units: 'meters' });
+
+    // prettier-ignore
+    assert.deepEqual(result.geometry.coordinates, [
+      [[[0.03, 45], [0, 45], [0, 45.01], [0.03, 45.01], [0.03, 45]]],
+    ]);
   });
 
   it('should return separate polygons when the hull of a group is in several parts', async () => {
@@ -221,10 +308,17 @@ describe('mergePolygonsByDistance', () => {
 
     await mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 });
 
+    // prettier-ignore
     assert.deepEqual(feature, {
       type: 'Feature',
       properties: {},
-      geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [[[0, 45], [0.01, 45], [0.01, 45.01], [0, 45.01], [0, 45]]],
+          [[[0.02, 45], [0.03, 45], [0.03, 45.01], [0.02, 45.01], [0.02, 45]]],
+        ],
+      },
     });
   });
 
