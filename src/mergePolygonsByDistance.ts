@@ -280,7 +280,7 @@ function getHull(polygons: Ring[][], options: { units: Units; maxEdge: number })
 
 /**
  * Merges the polygons that are near each other into bigger polygons.
- * The result keeps the properties, but `null` becomes an empty object.
+ * The result keeps the properties, but `null` becomes an empty object. The `id` and the `bbox` of the feature are not kept.
  * @returns a promise rejected with a TypeError when the geometry is not a MultiPolygon or when a ring is not closed
  */
 export async function mergePolygonsByDistance<P extends GeoJsonProperties = GeoJsonProperties>(

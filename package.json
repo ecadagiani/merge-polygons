@@ -1,7 +1,7 @@
 {
   "name": "merge-polygons",
   "version": "2.0.0",
-  "description": "Merge non-contiguous GeoJSON polygons into multiple concave polygons based on polygons distance.",
+  "description": "Merge non-contiguous GeoJSON polygons into multiple concave polygons based on the distance between them.",
   "main": "dist/mergePolygonsByDistance.js",
   "types": "dist/mergePolygonsByDistance.d.ts",
   "scripts": {
