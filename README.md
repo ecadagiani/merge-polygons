@@ -1,4 +1,5 @@
 # merge-polygons
+
 https://www.npmjs.com/package/merge-polygons
 
 Merge non-contiguous GeoJSON polygons into multiple concave polygons based on the distance between them.
@@ -13,9 +14,11 @@ Requires Node.js 18.11 or later.
 The input is a GeoJSON `Feature` with a `MultiPolygon` geometry, and so is the output.
 
 ### Command
+
 ```bash
 npx merge-polygons -i input.geojson -o output.geojson --maxDistance 4 --maxEdge 6 --units kilometers
 ```
+
 ```
 Options:
   -i, --input        Input path of geojson file                       [required]
@@ -32,6 +35,7 @@ Options:
 ```
 
 ### Install
+
 ```bash
 npm install merge-polygons
 ```
@@ -47,29 +51,38 @@ const geoResult = await mergePolygonsByDistance(geoInput, { maxDistance: 5, unit
 `maxDistance` and `maxEdge` have no default value in the library.
 
 ## Tips
+
 - `maxEdge` also applies to the sides of your polygons: in a merged group, the parts whose points are farther apart than `maxEdge` are cut out. If a large polygon with long straight sides disappears from the result, increase `maxEdge`.
 - To improve performance, simplify your geometry before merging it. Example with `mapshaper` and `@turf/simplify`:
 
 ```javascript
-const { 'result.geojson': buffer } = await mapshaper.applyCommands(`${path} -dissolve2 gap-fill-area=5km2 -o result.geojson`);
+const { 'result.geojson': buffer } = await mapshaper.applyCommands(
+  `${path} -dissolve2 gap-fill-area=5km2 -o result.geojson`,
+);
 ```
 
 See [`example/example.js`](https://github.com/ecadagiani/merge-polygons/blob/main/example/example.js) for the complete code.
 
 ## Example
+
 Clone the repository, then:
 
 **Test from the command**:
+
 ```bash
 npx merge-polygons -i example/example.geojson -o example/example_merged.geojson --maxDistance 4 --maxEdge 6 --units kilometers
 ```
+
 **Test from code** (Node.js 20.11 or later, required by `mapshaper`):
+
 ```bash
 npm install && cd example && npm install && npm start
 ```
+
 > This will launch `example/example.js`, which simplifies `example_complex.geojson` and merges its polygons.
 
 ## Development
+
 ```bash
 npm test
 npm run lint

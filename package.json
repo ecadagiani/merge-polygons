@@ -5,8 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test",
-    "lint": "eslint . && prettier --check \"**/*.js\"",
-    "format": "prettier --write \"**/*.js\""
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
   },
   "bin": {
     "merge-polygons": "index.js"
