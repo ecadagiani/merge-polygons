@@ -5,18 +5,21 @@ const { parseArgs } = require('node:util');
 const { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints } = require('./mergePolygonsByDistance');
 const { version } = require('./package.json');
 
+// lengths are strings, like the values read from the command line
+const DEFAULTS = { output: 'output.geojson', maxDistance: '4', maxEdge: '5', units: 'kilometers' };
+
 const HELP = `Usage: merge-polygons -i <input> [options]
 
 Options:
   -i, --input        Input path of geojson file                       [required]
-  -o, --output       Output path of geojson file     [default: "output.geojson"]
+  -o, --output       Output path of geojson file     [default: "${DEFAULTS.output}"]
   -d, --maxDistance  distance (in 'units') to consider polygons belonging to the
-                     same group                                     [default: 4]
+                     same group                                     [default: ${DEFAULTS.maxDistance}]
   -e, --maxEdge      the length (in 'units') of an edge necessary for part of
                      the hull to become concave. Must be greater than
-                     maxDistance, else maxDistance + 1 is used.     [default: 5]
+                     maxDistance, else maxDistance + 1 is used.     [default: ${DEFAULTS.maxEdge}]
   -u, --units        can be degrees, radians, miles, or kilometers
-                                                         [default: "kilometers"]
+                                                         [default: "${DEFAULTS.units}"]
   -h, --help         Show help
       --version      Show version number`;
 
@@ -29,8 +32,8 @@ function parseLength(name, value) {
 }
 
 function parseOptions(args) {
-  // parseArgs does not support "-d=4", which the previous versions accepted
   const { values } = parseArgs({
+    // parseArgs does not support "-d=4", which the previous versions accepted
     args: args.map((arg) => arg.replace(/^(-[a-z])=/, '$1')),
     options: {
       input: { type: 'string', short: 'i' },
@@ -48,10 +51,10 @@ function parseOptions(args) {
     help: values.help,
     version: values.version,
     input: values.input,
-    output: values.output || 'output.geojson',
-    maxDistance: parseLength('maxDistance', values.maxDistance ?? values['max-distance'] ?? '4'),
-    maxEdge: parseLength('maxEdge', values.maxEdge ?? values['max-edge'] ?? '5'),
-    units: values.units || 'kilometers',
+    output: values.output || DEFAULTS.output,
+    maxDistance: parseLength('maxDistance', values.maxDistance ?? values['max-distance'] ?? DEFAULTS.maxDistance),
+    maxEdge: parseLength('maxEdge', values.maxEdge ?? values['max-edge'] ?? DEFAULTS.maxEdge),
+    units: values.units || DEFAULTS.units,
   };
 }
 
