@@ -1,8 +1,8 @@
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { describe, it } = require('node:test');
-const { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints } = require('..');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { describe, it } from 'node:test';
+import type { Feature, MultiPolygon, Polygon } from 'geojson';
+import { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints } from '../dist/index.js';
 
 // prettier-ignore
 const SQUARE = [[[0, 45], [0.01, 45], [0.01, 45.01], [0, 45.01], [0, 45]]];
@@ -269,6 +269,7 @@ describe('minDistanceBetweenPolygon', () => {
   });
 
   it('should reject unknown units', () => {
+    // @ts-expect-error: only JavaScript code can pass unknown units
     assert.throws(() => minDistanceBetweenPolygon(SQUARE, SQUARE_800M_EAST, 'parsecs'), /units is invalid/);
   });
 });
@@ -289,7 +290,7 @@ describe('getAllPoints', () => {
 
 describe('mergePolygonsByDistance', () => {
   it('should merge two polygons closer than maxDistance', async () => {
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
@@ -311,7 +312,7 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should keep the properties', async () => {
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: { name: 'near' },
       geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
@@ -323,7 +324,7 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should keep apart two polygons farther than maxDistance', async () => {
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_80KM_EAST] },
@@ -336,7 +337,7 @@ describe('mergePolygonsByDistance', () => {
 
   it('should read maxDistance in the given units', async () => {
     // 0.49 miles apart, or 0.79 km
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
@@ -352,7 +353,7 @@ describe('mergePolygonsByDistance', () => {
     const middle = [[[0.04, 45], [0.05, 45], [0.05, 45.01], [0.04, 45.01], [0.04, 45]]];
     // prettier-ignore
     const end = [[[0.08, 45], [0.09, 45], [0.09, 45.01], [0.08, 45.01], [0.08, 45]]];
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [SQUARE, end, middle] },
@@ -364,7 +365,7 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should merge a small polygon near the side of a big one listed first', async () => {
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [BIG_SQUARE, SQUARE_NEAR_BIG_SIDE] },
@@ -380,7 +381,7 @@ describe('mergePolygonsByDistance', () => {
     const west = [[[-0.0405, 45.964], [-0.0405, 45.9373], [0.0309, 45.9373], [0.0309, 45.964], [-0.0405, 45.964]]];
     // prettier-ignore
     const east = [[[-0.0217, 45.964], [-0.0217, 45.9373], [0.0497, 45.9373], [0.0497, 45.964], [-0.0217, 45.964]]];
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [west, east] },
@@ -396,7 +397,7 @@ describe('mergePolygonsByDistance', () => {
     const west = [[[0.5, 0], [0.6, 0], [0.6, 0.1], [0.5, 0.1], [0.5, 0]]];
     // prettier-ignore
     const east = [[[0.6000000000000001, 0], [0.7, 0], [0.7, 0.1], [0.6000000000000001, 0.1], [0.6000000000000001, 0]]];
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [west, east] },
@@ -413,7 +414,7 @@ describe('mergePolygonsByDistance', () => {
     const west = [[[0, 88], [1, 88], [1, 89.9], [0, 89.9], [0, 88]]];
     // prettier-ignore
     const east = [[[11, 88], [12, 88], [12, 89.9], [11, 89.9], [11, 88]]];
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [west, east] },
@@ -429,7 +430,7 @@ describe('mergePolygonsByDistance', () => {
     const west = [[[-70, -52], [-69, -52], [-69, -45], [-70, -45], [-70, -52]]];
     // prettier-ignore
     const east = [[[-68.95, -52], [-68, -52], [-68, -45], [-68.95, -45], [-68.95, -52]]];
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [west, east] },
@@ -445,7 +446,7 @@ describe('mergePolygonsByDistance', () => {
     const west = [[[179.98, 0], [179.99, 0], [179.99, 0.01], [179.98, 0.01], [179.98, 0]]];
     // prettier-ignore
     const east = [[[-179.99, 0], [-179.98, 0], [-179.98, 0.01], [-179.99, 0.01], [-179.99, 0]]];
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [west, east] },
@@ -461,7 +462,7 @@ describe('mergePolygonsByDistance', () => {
     const east = [[[-179.99, 0], [-179.98, 0], [-179.98, 0.01], [-179.99, 0.01], [-179.99, 0]]];
     // prettier-ignore
     const west = [[[179.98, 0], [179.99, 0], [179.99, 0.01], [179.98, 0.01], [179.98, 0]]];
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [east, west] },
@@ -475,7 +476,7 @@ describe('mergePolygonsByDistance', () => {
   it('should return the original longitudes of a polygon that crosses the antimeridian', async () => {
     // prettier-ignore
     const crossing = [[[179.9, -17], [-179.9, -17], [-179.9, -16.8], [179.9, -16.8], [179.9, -17]]];
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [crossing] },
@@ -500,7 +501,11 @@ describe('mergePolygonsByDistance', () => {
       [[[0.04, 45.04], [0.05, 45.04], [0.05, 45.05], [0.04, 45.05], [0.04, 45.04]]],
       [[[0.02, 45.02], [0.03, 45.02], [0.03, 45.03], [0.02, 45.03], [0.02, 45.02]]],
     ];
-    const feature = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: squares } };
+    const feature: Feature<MultiPolygon> = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: squares },
+    };
 
     const result = await mergePolygonsByDistance(feature, { maxDistance: 1.2, maxEdge: 3 });
 
@@ -514,7 +519,7 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should use maxDistance + 1 when maxEdge is equal to maxDistance', async () => {
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
@@ -530,7 +535,7 @@ describe('mergePolygonsByDistance', () => {
 
   it('should read maxEdge in the given units', async () => {
     // the north-south sides are 1112 m long, more than maxEdge: the result is the convex outline
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
@@ -550,7 +555,7 @@ describe('mergePolygonsByDistance', () => {
     const left = [[[0, 0], [0.01, 0.005], [0, 0.01], [0, 0]]];
     // prettier-ignore
     const right = [[[0.01, 0.005], [0.02, 0], [0.02, 0.01], [0.01, 0.005]]];
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [left, right] },
@@ -566,7 +571,7 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should return the convex outline when every edge is longer than maxEdge', async () => {
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [BIG_SQUARE] },
@@ -583,7 +588,11 @@ describe('mergePolygonsByDistance', () => {
   it('should keep a polygon whose points are all aligned', async () => {
     // prettier-ignore
     const flat = [[[0, 45], [0.01, 45], [0.02, 45], [0, 45]]];
-    const feature = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: [flat] } };
+    const feature: Feature<MultiPolygon> = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: [flat] },
+    };
 
     const result = await mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 });
 
@@ -592,7 +601,7 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should leave the input unchanged', async () => {
-    const feature = {
+    const feature: Feature<MultiPolygon> = {
       type: 'Feature',
       properties: {},
       geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
@@ -615,7 +624,11 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should return an empty MultiPolygon when there is no polygon', async () => {
-    const feature = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: [] } };
+    const feature: Feature<MultiPolygon> = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: [] },
+    };
 
     const result = await mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 });
 
@@ -623,8 +636,13 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should reject a geometry that is not a MultiPolygon', async () => {
-    const feature = { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: SQUARE } };
+    const feature: Feature<Polygon> = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Polygon', coordinates: SQUARE },
+    };
 
+    // @ts-expect-error: only JavaScript code can pass another geometry
     await assert.rejects(mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 }), {
       name: 'TypeError',
       message: 'Expected a GeoJSON Feature with a MultiPolygon geometry, got Polygon',
@@ -634,7 +652,11 @@ describe('mergePolygonsByDistance', () => {
   it('should reject a ring that is not closed, even when there is a single polygon', async () => {
     // prettier-ignore
     const open = [[[0, 0], [1, 0], [1, 1], [0, 1]]];
-    const feature = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: [open] } };
+    const feature: Feature<MultiPolygon> = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: [open] },
+    };
 
     await assert.rejects(mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 }), {
       name: 'TypeError',
@@ -643,8 +665,12 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should return the same result as version 1.1.3 with a large maxDistance', async () => {
-    const example = JSON.parse(fs.readFileSync(path.join(__dirname, '../example/example.geojson'), 'utf8'));
-    const expected = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/example_4km_6km.geojson'), 'utf8'));
+    const example: Feature<MultiPolygon> = JSON.parse(
+      fs.readFileSync(new URL('../example/example.geojson', import.meta.url), 'utf8'),
+    );
+    const expected: Feature<MultiPolygon> = JSON.parse(
+      fs.readFileSync(new URL('fixtures/example_4km_6km.geojson', import.meta.url), 'utf8'),
+    );
 
     const result = await mergePolygonsByDistance(example, { maxDistance: 4, maxEdge: 6 });
 
@@ -652,8 +678,12 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should return the same result as version 1.1.3 with a small maxDistance', async () => {
-    const example = JSON.parse(fs.readFileSync(path.join(__dirname, '../example/example.geojson'), 'utf8'));
-    const expected = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/example_1km_2km.geojson'), 'utf8'));
+    const example: Feature<MultiPolygon> = JSON.parse(
+      fs.readFileSync(new URL('../example/example.geojson', import.meta.url), 'utf8'),
+    );
+    const expected: Feature<MultiPolygon> = JSON.parse(
+      fs.readFileSync(new URL('fixtures/example_1km_2km.geojson', import.meta.url), 'utf8'),
+    );
 
     const result = await mergePolygonsByDistance(example, { maxDistance: 1, maxEdge: 2 });
 
