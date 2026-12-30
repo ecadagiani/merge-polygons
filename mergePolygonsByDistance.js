@@ -60,11 +60,11 @@ function isInside([x, y], segments) {
 }
 
 /**
- * calcul the minimum distance between two polygons. It is 0 when they touch or overlap.
+ * Minimum distance between two polygons. It is 0 when they touch or overlap.
  * @param {Array} polygon1 coordinates of the first polygon
  * @param {Array} polygon2 coordinates of the second polygon
- * @param {String} [units=kilometers] can be degrees, radians, miles, or kilometers. Default 'kilometers'
- * @returns {Number} minimum distance between polygons, in the given units
+ * @param {String} [units=kilometers] can be degrees, radians, miles, or kilometers
+ * @returns {Number} minimum distance between the polygons, in the given units
  */
 function minDistanceBetweenPolygon(polygon1, polygon2, units = 'kilometers') {
   const segments1 = getSegments(polygon1);
@@ -86,9 +86,9 @@ function minDistanceBetweenPolygon(polygon1, polygon2, units = 'kilometers') {
 }
 
 /**
- * extract all points from an Geo feature
- * @param {Object} feature and Geometry feature
- * @returns {Object} and featureCollection of feature points
+ * All the points of a GeoJSON object
+ * @param {Object} feature GeoJSON feature or geometry
+ * @returns {Object} FeatureCollection of points
  */
 function getAllPoints(feature) {
   return featureCollection(coordAll(feature).map((coordinates) => point(coordinates)));
@@ -131,7 +131,7 @@ function getHull(polygons, options) {
   if (concaveHull?.geometry.type === 'MultiPolygon') return concaveHull.geometry.coordinates;
   if (concaveHull) return [concaveHull.geometry.coordinates];
 
-  // every edge is longer than maxEdge
+  // no triangle between the points has all its edges within maxEdge
   const convexHull = convex(points);
   if (convexHull) return [convexHull.geometry.coordinates];
 
@@ -140,15 +140,15 @@ function getHull(polygons, options) {
 }
 
 /**
- * regroup all near polygons together, and create one big polygon
- * @param {Object} feature feature of type multiPolygon
+ * Merges the polygons that are near each other into bigger polygons
+ * @param {Object} feature GeoJSON feature with a MultiPolygon geometry
  * @param {Object} feature.properties
  * @param {Object} feature.geometry
  * @param {Object} options
- * @param {Number} options.maxDistance distance (in 'units') to consider polygons belonging to the same group
- * @param {Number} options.maxEdge the length (in 'units') of an edge necessary for part of the hull to become concave. Must be greater than maxDistance, else maxDistance + 1 is used.
- * @param {Number} [options.units=kilometers] can be degrees, radians, miles, or kilometers. Default 'kilometers'
- * @returns {Object} feature of type multiPolygon
+ * @param {Number} options.maxDistance maximum distance (in 'units') between two polygons of the same group
+ * @param {Number} options.maxEdge maximum length (in 'units') of the edges used to draw the outline of a group. Must be greater than maxDistance, else maxDistance + 1 is used.
+ * @param {String} [options.units=kilometers] can be degrees, radians, miles, or kilometers
+ * @returns {Promise<Object>} feature with a MultiPolygon geometry. It is rejected with a TypeError when the geometry is not a MultiPolygon.
  */
 async function mergePolygonsByDistance({ properties, geometry }, { maxDistance, units = 'kilometers', maxEdge }) {
   if (geometry?.type !== 'MultiPolygon') {
