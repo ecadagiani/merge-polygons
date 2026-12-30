@@ -24,7 +24,7 @@ jobs:
       - run: |
           npm pack --pack-destination "$RUNNER_TEMP"
           cd "$RUNNER_TEMP"
-          npm install ./merge-polygons-*.tgz
+          npm install --ignore-scripts --min-release-age=7 ./merge-polygons-*.tgz
           node_modules/.bin/merge-polygons --version
           node -e "require('merge-polygons').mergePolygonsByDistance.name"
           # npm always packs the files of main and bin: only the types tell that "files" is wrong
