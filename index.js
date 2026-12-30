@@ -26,7 +26,7 @@ Options:
 function parseLength(name, value) {
   const length = Number(value);
   if (value.trim() === '' || !Number.isFinite(length) || length < 0) {
-    throw new Error(`--${name} must be a positive number, got "${value}"`);
+    throw new Error(`--${name} must be 0 or a positive number, got "${value}"`);
   }
   return length;
 }

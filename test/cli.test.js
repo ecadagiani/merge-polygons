@@ -85,7 +85,7 @@ describe('merge-polygons command', () => {
     const { status, stderr } = spawnSync(process.execPath, [CLI, ...args], { cwd: folder, encoding: 'utf8' });
 
     assert.equal(status, 1);
-    assert.match(stderr, /--maxDistance must be a positive number, got "abc"/);
+    assert.match(stderr, /--maxDistance must be 0 or a positive number, got "abc"/);
     assert.equal(fs.existsSync(path.join(folder, 'output.geojson')), false);
   });
 
