@@ -5,66 +5,71 @@ const { parseArgs } = require('node:util');
 const { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints } = require('./mergePolygonsByDistance');
 const { version } = require('./package.json');
 
+// lengths are strings, like the values read from the command line
+const DEFAULTS = { output: 'output.geojson', maxDistance: '4', maxEdge: '5', units: 'kilometers' };
+
 const HELP = `Usage: merge-polygons -i <input> [options]
 
 Options:
   -i, --input        Input path of geojson file                       [required]
-  -o, --output       Output path of geojson file     [default: "output.geojson"]
+  -o, --output       Output path of geojson file     [default: "${DEFAULTS.output}"]
   -d, --maxDistance  distance (in 'units') to consider polygons belonging to the
-                     same group                                     [default: 4]
+                     same group                                     [default: ${DEFAULTS.maxDistance}]
   -e, --maxEdge      the length (in 'units') of an edge necessary for part of
                      the hull to become concave. Must be greater than
-                     maxDistance, else maxDistance + 1 is used.     [default: 5]
-  -u, --units        can be degrees, radians, miles, or kilometers
-                                                         [default: "kilometers"]
+                     maxDistance, else maxDistance + 1 is used.     [default: ${DEFAULTS.maxEdge}]
+  -u, --units        can be kilometers, meters, centimeters, millimeters, miles,
+                     nauticalmiles, yards, feet, inches, degrees, or radians
+                                                         [default: "${DEFAULTS.units}"]
   -h, --help         Show help
       --version      Show version number`;
 
 function parseLength(name, value) {
   const length = Number(value);
   if (value.trim() === '' || !Number.isFinite(length) || length < 0) {
-    throw new Error(`--${name} must be a positive number, got "${value}"`);
+    throw new Error(`--${name} must be 0 or a positive number, got "${value}"`);
   }
   return length;
 }
 
 function parseOptions(args) {
-  // parseArgs does not support "-d=4", which the previous versions accepted
   const { values } = parseArgs({
-    args: args.map((arg) => arg.replace(/^(-[a-z])=/, '$1')),
+    // parseArgs does not support "-d=4", which the previous versions accepted. An empty value needs its own argument,
+    // else parseArgs takes the next word.
+    args: args
+      .flatMap((arg) => (/^-[a-z]=$/.test(arg) ? [arg.slice(0, 2), ''] : arg.replace(/^(-[a-z])=/, '$1')))
+      // one name per option, so that the last value given wins
+      .map((arg) => arg.replace(/^--max-distance(?==|$)/, '--maxDistance').replace(/^--max-edge(?==|$)/, '--maxEdge')),
     options: {
       input: { type: 'string', short: 'i' },
       output: { type: 'string', short: 'o' },
       maxDistance: { type: 'string', short: 'd' },
-      'max-distance': { type: 'string' },
       maxEdge: { type: 'string', short: 'e' },
-      'max-edge': { type: 'string' },
       units: { type: 'string', short: 'u' },
-      help: { type: 'boolean', short: 'h' },
-      version: { type: 'boolean' },
     },
   });
   return {
-    help: values.help,
-    version: values.version,
     input: values.input,
-    output: values.output || 'output.geojson',
-    maxDistance: parseLength('maxDistance', values.maxDistance ?? values['max-distance'] ?? '4'),
-    maxEdge: parseLength('maxEdge', values.maxEdge ?? values['max-edge'] ?? '5'),
-    units: values.units || 'kilometers',
+    output: values.output || DEFAULTS.output,
+    maxDistance: parseLength('maxDistance', values.maxDistance ?? DEFAULTS.maxDistance),
+    maxEdge: parseLength('maxEdge', values.maxEdge ?? DEFAULTS.maxEdge),
+    units: values.units || DEFAULTS.units,
   };
 }
 
 async function start() {
-  const { help, version: showVersion, input, output, ...mergeOptions } = parseOptions(process.argv.slice(2));
-  if (help) {
+  const args = process.argv.slice(2);
+  // read before the parsing, to answer even when another option is invalid
+  if (args.includes('--help') || args.includes('-h')) {
     console.log(HELP);
     return;
   }
-  if (showVersion) {
+  if (args.includes('--version')) {
     console.log(version);
     return;
   }
+
+  const { input, output, ...mergeOptions } = parseOptions(args);
   if (!input) {
     throw new Error('Please provide input file path with --input');
   }
