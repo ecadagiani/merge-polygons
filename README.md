@@ -83,6 +83,8 @@ npm install && cd example && npm install && npm start
 
 ## Development
 
+Requires npm 11.10 or later.
+
 ```bash
 npm test
 npm run lint

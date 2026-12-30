@@ -19,4 +19,5 @@ Fixing a wrong result changes the API too. When a change touches any of these, o
 - `minDistanceBetweenPolygon` computes distances by hand on purpose. Turf's `pointToLineDistance` is slower and follows the curve of the Earth, while a GeoJSON side is a straight line in longitude and latitude, so using it changes results.
 - The option descriptions exist in both `HELP` in `index.js` and `README.md`, and no test compares them: change both.
 - Run `npm test` on the oldest Node.js version that `engines` allows when you use a Node.js API that is new to the code. `npm run lint` needs a more recent version.
+- `devEngines` in both `package.json` files requires npm 11.10 or later, because older versions ignore `min-release-age` in `.npmrc`, the 7-day wait on new dependency versions. npm before 10.9 ignores `devEngines` too: never add or update a dependency with it.
 - The commands in the Example section of the README overwrite `example/example_merged.geojson`, which Git tracks. Write to another path, or leave that file out of your change.
