@@ -66,6 +66,43 @@ describe('merge-polygons command', () => {
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
+  it('should use the default output when -o= is empty', () => {
+    spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-o='], { cwd: folder });
+
+    assert.equal(fs.existsSync(path.join(folder, 'output.geojson')), true);
+  });
+
+  it('should not take the word after an empty -o= as the output', () => {
+    const args = ['-i', 'input.geojson', '-o=', 'out.json'];
+    const { stderr } = spawnSync(process.execPath, [CLI, ...args], { cwd: folder, encoding: 'utf8' });
+
+    assert.match(stderr, /Unexpected argument 'out.json'/);
+    assert.equal(fs.existsSync(path.join(folder, 'out.json')), false);
+  });
+
+  it('should use the default units when -u= is empty', () => {
+    spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-u='], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    assert.equal(result.geometry.coordinates.length, 1);
+  });
+
+  it('should fail when -d= is empty', () => {
+    const args = ['-i', 'input.geojson', '-d='];
+    const { status, stderr } = spawnSync(process.execPath, [CLI, ...args], { cwd: folder, encoding: 'utf8' });
+
+    assert.equal(status, 1);
+    assert.match(stderr, /--maxDistance must be 0 or a positive number, got ""/);
+  });
+
+  it('should fail when -e= is empty', () => {
+    const args = ['-i', 'input.geojson', '-e='];
+    const { status, stderr } = spawnSync(process.execPath, [CLI, ...args], { cwd: folder, encoding: 'utf8' });
+
+    assert.equal(status, 1);
+    assert.match(stderr, /--maxEdge must be 0 or a positive number, got ""/);
+  });
+
   it('should accept a maxDistance of 0', () => {
     spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-d', '0'], { cwd: folder });
 

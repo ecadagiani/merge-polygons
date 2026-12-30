@@ -33,8 +33,9 @@ function parseLength(name, value) {
 
 function parseOptions(args) {
   const config = {
-    // parseArgs does not support "-d=4", which the previous versions accepted
-    args: args.map((arg) => arg.replace(/^(-[a-z])=/, '$1')),
+    // parseArgs does not support "-d=4", which the previous versions accepted. An empty value needs its own argument,
+    // else parseArgs takes the next word.
+    args: args.flatMap((arg) => (/^-[a-z]=$/.test(arg) ? [arg.slice(0, 2), ''] : arg.replace(/^(-[a-z])=/, '$1'))),
     options: {
       input: { type: 'string', short: 'i' },
       output: { type: 'string', short: 'o' },
