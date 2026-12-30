@@ -10,7 +10,7 @@
   "license": "MIT",
   "dependencies": {
     "@turf/turf": "6.5.0",
-    "mapshaper": "0.6.29",
+    "mapshaper": "0.8.39",
     "merge-polygons": "^1.1.3"
   }
 }
