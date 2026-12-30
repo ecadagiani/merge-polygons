@@ -39,7 +39,7 @@ The functions and the command options keep their names. This is a major version 
 ### Changed
 
 - The TypeScript types are included.
-- The package is about 24 kB instead of 127 MB: version 1.1.x contained the `node_modules` of the example.
+- The package is about 25 kB instead of 127 MB: version 1.1.x contained the `node_modules` of the example.
 - The merge is faster: the example takes about 0.1 s instead of 1.7 s. The gain depends on the shapes. Polygons with detailed holes can take longer than with version 1, which ignored the holes.
 - Turf is updated from version 6 to 7, and the package depends only on the five modules it uses. `bluebird`, `lodash` and `yargs` are removed. `@types/geojson` is added for the types.
 - In Turf 7, 1 degree is 0.12% shorter in kilometers than in Turf 6. Merges with `units: 'degrees'` can differ slightly.
