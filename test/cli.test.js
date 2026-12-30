@@ -223,6 +223,15 @@ describe('merge-polygons command', () => {
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
+  it('should use maxDistance + 1 when maxEdge is 0', () => {
+    fs.writeFileSync(path.join(folder, 'triangles.geojson'), TRIANGLES);
+
+    spawnSync(process.execPath, [CLI, '-i', 'triangles.geojson', '-d', '3', '-e', '0'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    assert.equal(result.geometry.coordinates.length, 2);
+  });
+
   it('should fail when the input is missing', () => {
     const { status, stderr } = spawnSync(process.execPath, [CLI], { cwd: folder, encoding: 'utf8' });
 
@@ -237,6 +246,22 @@ describe('merge-polygons command', () => {
     assert.equal(status, 1);
     assert.match(stderr, /--maxDistance must be 0 or a positive number, got "abc"/);
     assert.equal(fs.existsSync(path.join(folder, 'output.geojson')), false);
+  });
+
+  it('should fail when a length is negative', () => {
+    const args = ['-i', 'input.geojson', '-d=-2'];
+    const { status, stderr } = spawnSync(process.execPath, [CLI, ...args], { cwd: folder, encoding: 'utf8' });
+
+    assert.equal(status, 1);
+    assert.match(stderr, /--maxDistance must be 0 or a positive number, got "-2"/);
+  });
+
+  it('should fail when a length is infinite', () => {
+    const args = ['-i', 'input.geojson', '-d', 'Infinity'];
+    const { status, stderr } = spawnSync(process.execPath, [CLI, ...args], { cwd: folder, encoding: 'utf8' });
+
+    assert.equal(status, 1);
+    assert.match(stderr, /--maxDistance must be 0 or a positive number, got "Infinity"/);
   });
 
   it('should fail when an option is unknown', () => {
