@@ -8,13 +8,14 @@ The functions and the command options keep their names. This is a major version 
 
 - Node.js 18.11 or later is required.
 - The command stops with an error on these forms, which version 1 accepted without a warning:
-  - The abbreviations `--i`, `--o`, `--d`, `--e`, `--u` and `--h`. They worked: use one dash (`-i`) or the full name (`--input`).
+  - The abbreviations `--i`, `--o`, `--d`, `--e` and `--u`. They worked: use one dash (`-i`) or the full name (`--input`).
   - A negative or infinite length. Version 1 used it as given.
   - A length that is empty or not a number, such as `-d=`, `-d abc` or `-d 3km`. Version 1 used the default value.
   - An option without its value, such as `-o` at the end or `-d -o out.geojson`. Version 1 used the default value. `-o=` and `-u=` still do.
-  - An option that starts with `--no-`, such as `--no-output`. Version 1 used the default value.
-  - Any other unknown option. Version 1 ignored it. Its README showed `--maxdistance`, which never worked: use `--maxDistance` or `--max-distance`.
-  - An extra argument, such as the second file of `-i *.geojson`, or an option after `--`. Version 1 ignored it.
+  - An unknown option. Version 1 ignored it, except in the rare forms below. Its README showed `--maxdistance`, which never worked: use `--maxDistance` or `--max-distance`.
+  - An extra argument, such as the second file of `-i *.geojson`, or an option after `--`. Version 1 ignored it, except the word `help`, which printed the help.
+  - Rare forms: grouped short options (`-od 2`, `-hd`), other spellings (`--max-Distance`, `--h`), options that start with `--no-` (`--no-output`), and a value attached to `--help` or `--version` (`--help=false`).
+- `-od2` now means `--output d2`. In version 1, it meant `-o -d 2`.
 - `mergePolygonsByDistance` rejects a geometry that is not a `MultiPolygon` with a clear `TypeError`.
 - `mergePolygonsByDistance` and `minDistanceBetweenPolygon` reject a ring whose first and last positions differ, which is not valid GeoJSON. Version 1 only checked some of the polygons.
 - The command help and error messages are in English only.
@@ -28,7 +29,8 @@ The functions and the command options keep their names. This is a major version 
 - For a ring that goes around a pole without a side along this pole, the distance is always measured to the ring, even from a polygon closer to the pole.
 - `--maxDistance 0` is no longer replaced by 4.
 - `--maxEdge 0` is no longer replaced by 5. It follows the documented rule: `maxDistance + 1` is used.
-- When a length is repeated, as in `-d 1 -d 2`, the last value is used. Version 1 merged nothing or ignored `maxEdge`.
+- When a length is repeated, as in `-d 1 -d 2`, the last value is used. Version 1 gave a wrong result.
+- A text value attached to its short option is used, as in `-umeters` or `-oresult.geojson`. Version 1 ignored it or crashed.
 - The nearest point on a side is computed with the real length of a degree of longitude. Version 1 overestimated some distances, more so far from the equator.
 - Polygons whose points are all aligned no longer crash the merge.
 - `getAllPoints` returns points with empty `properties`, instead of their index.
