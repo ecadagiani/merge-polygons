@@ -1,7 +1,7 @@
 const js = require('@eslint/js');
 
 module.exports = [
-  { ignores: ['**/node_modules/'] },
+  { ignores: ['**/node_modules/', '.claude/', '.cursor/', '.github/'] },
   js.configs.recommended,
   {
     files: ['**/*.js'],
