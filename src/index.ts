@@ -1,9 +1,16 @@
 #!/usr/bin/env node
 
-const fs = require('node:fs');
-const { parseArgs } = require('node:util');
-const { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints } = require('./mergePolygonsByDistance');
-const { version } = require('./package.json');
+import fs from 'node:fs';
+import { parseArgs } from 'node:util';
+import type { Units } from '@turf/helpers';
+import type { Feature, MultiPolygon } from 'geojson';
+import { mergePolygonsByDistance } from './mergePolygonsByDistance';
+
+export { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints } from './mergePolygonsByDistance';
+export type { MergeOptions } from './mergePolygonsByDistance';
+
+// read with require, because the compiler refuses to import a file outside src
+const { version }: { version: string } = require('../package.json');
 
 // lengths are strings, like the values read from the command line
 const DEFAULTS = { output: 'output.geojson', maxDistance: '4', maxEdge: '5', units: 'kilometers' };
@@ -24,7 +31,7 @@ Options:
   -h, --help         Show help
       --version      Show version number`;
 
-function parseLength(name, value) {
+function parseLength(name: string, value: string) {
   const length = Number(value);
   if (value.trim() === '' || !Number.isFinite(length) || length < 0) {
     throw new Error(`--${name} must be 0 or a positive number, got "${value}"`);
@@ -32,7 +39,7 @@ function parseLength(name, value) {
   return length;
 }
 
-function parseOptions(args) {
+function parseOptions(args: string[]) {
   const { values } = parseArgs({
     // parseArgs does not support "-d=4", which the previous versions accepted. An empty value needs its own argument,
     // else parseArgs takes the next word.
@@ -53,7 +60,8 @@ function parseOptions(args) {
     output: values.output || DEFAULTS.output,
     maxDistance: parseLength('maxDistance', values.maxDistance ?? DEFAULTS.maxDistance),
     maxEdge: parseLength('maxEdge', values.maxEdge ?? DEFAULTS.maxEdge),
-    units: values.units || DEFAULTS.units,
+    // Turf refuses an unknown unit
+    units: (values.units || DEFAULTS.units) as Units,
   };
 }
 
@@ -74,16 +82,14 @@ async function start() {
     throw new Error('Please provide input file path with --input');
   }
 
-  const geoInput = JSON.parse(fs.readFileSync(input, 'utf8'));
+  const geoInput: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(input, 'utf8'));
   const geoResult = await mergePolygonsByDistance(geoInput, mergeOptions);
   fs.writeFileSync(output, JSON.stringify(geoResult));
 }
 
 if (require.main === module) {
-  start().catch((error) => {
+  start().catch((error: Error) => {
     console.error(`merge-polygons: ${error.message}\nRun merge-polygons --help to see the options.`);
     process.exitCode = 1;
   });
 }
-
-module.exports = { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints };

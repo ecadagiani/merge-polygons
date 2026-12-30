@@ -7,7 +7,7 @@ const { afterEach, beforeEach, describe, it } = require('node:test');
 
 const { version } = require('../package.json');
 
-const CLI = path.join(__dirname, '../index.js');
+const CLI = path.join(__dirname, '../dist/index.js');
 // two squares, 800 m apart
 // prettier-ignore
 const INPUT = JSON.stringify({
