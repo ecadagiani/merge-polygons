@@ -17,6 +17,14 @@ const ROUNDING_MARGIN_KM = 0.001;
 // two polygons closer than this touch
 const TOUCHING_KM = 1e-9;
 
+function checkRingIsClosed(ring) {
+  const first = String(ring[0]);
+  const last = String(ring[ring.length - 1]);
+  if (first !== last) {
+    throw new TypeError(`Expected the first and last positions of a ring to be the same, got [${first}] and [${last}]`);
+  }
+}
+
 function moveRing(ring, turns) {
   return turns === 0 ? ring : ring.map(([x, y]) => [x + turns * 360, y]);
 }
@@ -56,6 +64,7 @@ function getSegments(rings) {
 
 /** Everything the distance calculation needs to know about a polygon, computed only once */
 function preparePolygon(coordinates) {
+  coordinates.forEach(checkRingIsClosed);
   const [outline = [], ...holes] = coordinates.map(unwrapRing);
   const { west, east } = getBox(outline);
   const rings = [outline];
@@ -167,6 +176,7 @@ function getDistance(polygon1, polygon2, units) {
  * @param {Array} polygon2 coordinates of the second polygon
  * @param {String} [units=kilometers] can be degrees, radians, miles, or kilometers
  * @returns {Number} minimum distance between the polygons, in the given units
+ * @throws {TypeError} when a ring is not closed
  */
 function minDistanceBetweenPolygon(polygon1, polygon2, units = 'kilometers') {
   return getDistance(preparePolygon(polygon1), preparePolygon(polygon2), units);
@@ -237,7 +247,7 @@ function getHull(polygons, options) {
  * @param {Number} options.maxDistance maximum distance (in 'units') between two polygons of the same group
  * @param {Number} options.maxEdge maximum length (in 'units') of the edges used to draw the outline of a group. Must be greater than maxDistance, else maxDistance + 1 is used.
  * @param {String} [options.units=kilometers] can be degrees, radians, miles, or kilometers
- * @returns {Promise<Object>} feature with a MultiPolygon geometry. It is rejected with a TypeError when the geometry is not a MultiPolygon.
+ * @returns {Promise<Object>} feature with a MultiPolygon geometry. It is rejected with a TypeError when the geometry is not a MultiPolygon or when a ring is not closed.
  */
 async function mergePolygonsByDistance({ properties, geometry }, { maxDistance, units = 'kilometers', maxEdge }) {
   if (geometry?.type !== 'MultiPolygon') {

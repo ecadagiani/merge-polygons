@@ -207,6 +207,16 @@ describe('minDistanceBetweenPolygon', () => {
     assert.equal(distance.toFixed(0), '1389');
   });
 
+  it('should reject a ring that is not closed', () => {
+    // prettier-ignore
+    const open = [[[0, 0], [1, 0], [1, 1], [0, 1]]];
+
+    assert.throws(() => minDistanceBetweenPolygon(SQUARE, open), {
+      name: 'TypeError',
+      message: 'Expected the first and last positions of a ring to be the same, got [0,0] and [0,1]',
+    });
+  });
+
   it('should reject unknown units', () => {
     assert.throws(() => minDistanceBetweenPolygon(SQUARE, SQUARE_800M_EAST, 'parsecs'), /units is invalid/);
   });
@@ -489,6 +499,17 @@ describe('mergePolygonsByDistance', () => {
     await assert.rejects(mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 }), {
       name: 'TypeError',
       message: 'Expected a GeoJSON Feature with a MultiPolygon geometry, got Polygon',
+    });
+  });
+
+  it('should reject a ring that is not closed, even when there is a single polygon', async () => {
+    // prettier-ignore
+    const open = [[[0, 0], [1, 0], [1, 1], [0, 1]]];
+    const feature = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: [open] } };
+
+    await assert.rejects(mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 }), {
+      name: 'TypeError',
+      message: 'Expected the first and last positions of a ring to be the same, got [0,0] and [0,1]',
     });
   });
 

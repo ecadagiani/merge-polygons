@@ -9,6 +9,7 @@ The functions and the command options keep their names. This is a major version 
 - Node.js 18.11 or later is required.
 - The command stops with an error on an unknown option or an invalid number. Before, it ignored them and used the default values without a warning. The README of version 1 showed `--maxdistance`, which never worked: use `--maxDistance` or `--max-distance`.
 - `mergePolygonsByDistance` rejects a geometry that is not a `MultiPolygon` with a clear `TypeError`.
+- `mergePolygonsByDistance` and `minDistanceBetweenPolygon` reject a ring whose first and last positions differ, which is not valid GeoJSON. Version 1 only checked some of the polygons.
 - The command help and error messages are in English only.
 
 ### Fixed
