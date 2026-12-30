@@ -32,7 +32,7 @@ function parseLength(name, value) {
 }
 
 function parseOptions(args) {
-  const { values } = parseArgs({
+  const config = {
     // parseArgs does not support "-d=4", which the previous versions accepted
     args: args.map((arg) => arg.replace(/^(-[a-z])=/, '$1')),
     options: {
@@ -46,10 +46,13 @@ function parseOptions(args) {
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean' },
     },
-  });
+  };
+  // the help and the version are printed even when another option is invalid
+  const { help, version: showVersion } = parseArgs({ ...config, strict: false }).values;
+  if (help || showVersion) return { help, showVersion };
+
+  const { values } = parseArgs(config);
   return {
-    help: values.help,
-    version: values.version,
     input: values.input,
     output: values.output || DEFAULTS.output,
     maxDistance: parseLength('maxDistance', values.maxDistance ?? values['max-distance'] ?? DEFAULTS.maxDistance),
@@ -59,7 +62,7 @@ function parseOptions(args) {
 }
 
 async function start() {
-  const { help, version: showVersion, input, output, ...mergeOptions } = parseOptions(process.argv.slice(2));
+  const { help, showVersion, input, output, ...mergeOptions } = parseOptions(process.argv.slice(2));
   if (help) {
     console.log(HELP);
     return;

@@ -104,6 +104,22 @@ describe('merge-polygons command', () => {
     assert.match(stdout, /Usage: merge-polygons -i <input> \[options\]/);
   });
 
+  it('should print the help when a length is negative', () => {
+    const args = ['--help', '-d', '-2'];
+    const { status, stdout } = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+
+    assert.equal(status, 0);
+    assert.match(stdout, /Usage: merge-polygons -i <input> \[options\]/);
+  });
+
+  it('should print the version when a length is not a number', () => {
+    const args = ['--version', '-d', 'abc'];
+    const { status, stdout } = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+
+    assert.equal(status, 0);
+    assert.equal(stdout, `${version}\n`);
+  });
+
   it('should print the version of the package', () => {
     const { stdout } = spawnSync(process.execPath, [CLI, '--version'], { encoding: 'utf8' });
 
