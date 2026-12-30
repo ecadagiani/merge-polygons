@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { describe, it } from 'node:test';
 import type { Feature, MultiPolygon, Polygon } from 'geojson';
-import { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints } from '../dist/mergePolygonsByDistance.js';
+import {
+  mergePolygonsByDistance,
+  minDistanceBetweenPolygon,
+  getAllPoints,
+  type MergeOptions,
+} from '../dist/mergePolygonsByDistance.js';
 
 // prettier-ignore
 const SQUARE = [[[0, 45], [0.01, 45], [0.01, 45.01], [0, 45.01], [0, 45]]];
@@ -312,14 +317,17 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should keep the properties', async () => {
-    const feature: Feature<MultiPolygon> = {
+    const feature: Feature<MultiPolygon, { name: string }> = {
       type: 'Feature',
       properties: { name: 'near' },
       geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
     };
+    const options: MergeOptions = { maxDistance: 4, maxEdge: 5 };
 
-    const result = await mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 });
+    const result = await mergePolygonsByDistance(feature, options);
 
+    // read before deepEqual, which gives its own type to the properties
+    assert.equal(result.properties.name, 'near');
     assert.deepEqual(result.properties, { name: 'near' });
   });
 
