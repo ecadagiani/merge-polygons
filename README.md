@@ -51,6 +51,8 @@ const geoResult = await mergePolygonsByDistance(geoInput, { maxDistance: 5, unit
 
 `maxDistance` and `maxEdge` have no default value in the library.
 
+The TypeScript types are included.
+
 ## Tips
 
 - `maxEdge` also applies to the sides of your polygons: in a merged group, the parts whose points are farther apart than `maxEdge` are cut out. If a large polygon with long straight sides disappears from the result, increase `maxEdge`.
@@ -62,16 +64,17 @@ const { 'result.geojson': buffer } = await mapshaper.applyCommands(
 );
 ```
 
-See [`example/example.js`](https://github.com/ecadagiani/merge-polygons/blob/main/example/example.js) for the complete code.
+See [`example/example.mts`](https://github.com/ecadagiani/merge-polygons/blob/main/example/example.mts) for the complete code.
 
 ## Example
 
-Working in the repository, for this example or for development, requires npm 11.10 or later, which Node.js 24 includes since version 24.14.1.
+Working in the repository, for this example or for development, requires Node.js 24, which runs TypeScript files, and npm 11.10 or later, which Node.js includes since version 24.14.1.
 
-Clone the repository, then install the dependencies:
+Clone the repository, install the dependencies, then compile the package:
 
 ```bash
 npm install
+npm run build
 ```
 
 **Test from the command**:
@@ -86,11 +89,20 @@ npx merge-polygons -i example/example.geojson -o example/example_merged.geojson 
 cd example && npm install && npm start
 ```
 
-> This will launch `example/example.js`, which simplifies `example_complex.geojson` and merges its polygons.
+> This will launch `example/example.mts`, which simplifies `example_complex.geojson` and merges its polygons.
 
 ## Development
+
+The code is in `src/`. `npm test` compiles it to `dist/`, then tests the result.
 
 ```bash
 npm test
 npm run lint
+```
+
+To check the types of the sources, the tests and the example, install the dependencies of the example first:
+
+```bash
+npm ci --prefix example --ignore-scripts
+npm run typecheck
 ```

@@ -19,6 +19,8 @@ The functions and the command options keep their names. This is a major version 
 - `mergePolygonsByDistance` rejects a geometry that is not a `MultiPolygon` with a clear `TypeError`.
 - `mergePolygonsByDistance` and `minDistanceBetweenPolygon` reject a ring whose first and last positions differ, which is not valid GeoJSON. Version 1 only checked some of the polygons.
 - The command help and error messages are in English only.
+- Importing a file of the package by its path, such as `merge-polygons/mergePolygonsByDistance`, no longer works. Import `merge-polygons`, which has the same functions.
+- The package has no default export: use `import { mergePolygonsByDistance } from 'merge-polygons'`. With version 1, `import mergePolygons from 'merge-polygons'` gave all the functions. It still does in Node.js, but it can be `undefined` in code compiled by TypeScript, Babel or a bundler.
 
 ### Fixed
 
@@ -37,7 +39,8 @@ The functions and the command options keep their names. This is a major version 
 
 ### Changed
 
-- The package is about 20 kB instead of 127 MB: version 1.1.x contained the `node_modules` of the example.
+- The TypeScript types are included.
+- The package is about 24 kB instead of 127 MB: version 1.1.x contained the `node_modules` of the example.
 - The merge is faster: the example takes about 0.1 s instead of 1.7 s. The gain depends on the shapes. Polygons with detailed holes can take longer than with version 1, which ignored the holes.
 - Turf is updated from version 6 to 7, and only the five modules in use are installed. `bluebird`, `lodash` and `yargs` are removed.
 - In Turf 7, 1 degree is 0.12% shorter in kilometers than in Turf 6. Merges with `units: 'degrees'` can differ slightly.
