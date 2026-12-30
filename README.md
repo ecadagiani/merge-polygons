@@ -103,6 +103,6 @@ npm run lint
 To check the types of the sources, the tests and the example, install the dependencies of the example first:
 
 ```bash
-npm ci --prefix example --ignore-scripts
+npm ci --prefix example
 npm run typecheck
 ```

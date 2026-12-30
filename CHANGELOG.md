@@ -2,7 +2,7 @@
 
 ## 2.0.0
 
-The functions and the command options keep their names. This is a major version because the minimum Node.js version changes, because the command is stricter, and because some results change where version 1 was wrong.
+The functions and the command options keep their names, but the files of the package can no longer be imported by their path. This is a major version because the minimum Node.js version changes, because the command is stricter, and because some results change where version 1 was wrong.
 
 ### Breaking changes
 
@@ -19,7 +19,7 @@ The functions and the command options keep their names. This is a major version 
 - `mergePolygonsByDistance` rejects a geometry that is not a `MultiPolygon` with a clear `TypeError`.
 - `mergePolygonsByDistance` and `minDistanceBetweenPolygon` reject a ring whose first and last positions differ, which is not valid GeoJSON. Version 1 only checked some of the polygons.
 - The command help and error messages are in English only.
-- Importing a file of the package by its path, such as `merge-polygons/mergePolygonsByDistance`, no longer works. Import `merge-polygons`, which has the same functions.
+- Importing a file of the package by its path, such as `merge-polygons/mergePolygonsByDistance`, no longer works: import `merge-polygons`, which has the same functions. Installing from the Git repository no longer works either: only the npm package contains the compiled files.
 
 ### Fixed
 
