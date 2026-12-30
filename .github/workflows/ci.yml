@@ -20,3 +20,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # the example has its own dependencies, needed to check its types
+      - run: npm ci --prefix example --ignore-scripts
+      - run: npm run typecheck
