@@ -7,7 +7,7 @@ npm package, library and command, that merges the nearby polygons of a GeoJSON `
 Unknown npm users depend on this package, so a renamed option or a different result breaks code nobody here can see. The public API is:
 
 - the exports of `src/mergePolygonsByDistance.ts`, the default one and the types included;
-- every option form that `parseOptions` accepts, including those missing from the help, such as `--max-distance` and `-d=4`;
+- every option form that `src/cli.ts` accepts, including those missing from the help, such as `--max-distance` and `-d=4`;
 - the coordinates returned for a given input, in the same order.
 
 Fixing a wrong result changes the API too. When a change touches any of these, or raises `engines.node`, say so explicitly, add it to `CHANGELOG.md`, and leave the version number and the npm release to the maintainer.
