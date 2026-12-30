@@ -216,7 +216,7 @@ function getDistance(polygon1: PreparedPolygon, polygon2: PreparedPolygon, units
 }
 
 /**
- * Minimum distance between two polygons, in the given units. It is 0 when they touch or overlap.
+ * Minimum distance between two polygons, in kilometers unless other units are given. It is 0 when they touch or overlap.
  * @param polygon1 coordinates of the first polygon
  * @param polygon2 coordinates of the second polygon
  * @throws {TypeError} when a ring is not closed
@@ -279,7 +279,8 @@ function getHull(polygons: Ring[][], options: { units: Units; maxEdge: number })
 }
 
 /**
- * Merges the polygons that are near each other into bigger polygons
+ * Merges the polygons that are near each other into bigger polygons.
+ * The result keeps the properties, but `null` becomes an empty object.
  * @returns a promise rejected with a TypeError when the geometry is not a MultiPolygon or when a ring is not closed
  */
 export async function mergePolygonsByDistance<P extends GeoJsonProperties = GeoJsonProperties>(
