@@ -1,23 +1,63 @@
-const { setImmediate: nextTurn } = require('node:timers/promises');
-const { concave } = require('@turf/concave');
-const { convex } = require('@turf/convex');
-const { distance } = require('@turf/distance');
-const {
+import { setImmediate as nextTurn } from 'node:timers/promises';
+import { concave } from '@turf/concave';
+import { convex } from '@turf/convex';
+import { distance } from '@turf/distance';
+import {
   convertLength,
   degreesToRadians,
   featureCollection,
   multiPolygon,
   point,
   radiansToLength,
-} = require('@turf/helpers');
-const { coordAll } = require('@turf/meta');
+  type Units,
+} from '@turf/helpers';
+import { coordAll } from '@turf/meta';
+import type { Feature, FeatureCollection, GeoJSON, GeoJsonProperties, MultiPolygon, Point, Position } from 'geojson';
 
 // larger than the rounding of any distance, so that a shortcut never skips the nearest side
 const ROUNDING_MARGIN_KM = 0.001;
 // two polygons closer than this touch
 const TOUCHING_KM = 1e-9;
 
-function checkRingIsClosed(ring) {
+type Ring = Position[];
+
+interface Box {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+  /** length of a degree of longitude where it is the shortest, relative to the equator */
+  shortestDegree: number;
+}
+
+interface Segment {
+  start: Position;
+  end: Position;
+  box: Box;
+}
+
+/** Everything the distance calculation needs to know about a polygon, computed only once */
+interface PreparedPolygon {
+  coordinates: Ring[];
+  rings: Ring[];
+  segments: Segment[];
+  box: Box;
+  hasInside: boolean;
+}
+
+export interface MergeOptions {
+  /** Distance (in 'units') up to which two polygons are merged. Polygons linked through others can be farther apart. */
+  maxDistance: number;
+  /**
+   * Maximum length (in 'units') of the edges of an outline, ignored when it leaves no triangle to draw: the outline is
+   * then convex. Must be greater than maxDistance, else maxDistance + 1 is used.
+   */
+  maxEdge: number;
+  /** Kilometers by default */
+  units?: Units;
+}
+
+function checkRingIsClosed(ring: Ring) {
   const first = String(ring[0]);
   const last = String(ring[ring.length - 1]);
   if (first !== last) {
@@ -25,7 +65,7 @@ function checkRingIsClosed(ring) {
   }
 }
 
-function moveRing(ring, turns) {
+function moveRing(ring: Ring, turns: number) {
   return turns === 0 ? ring : ring.map(([x, y]) => [x + turns * 360, y]);
 }
 
@@ -33,7 +73,7 @@ function moveRing(ring, turns) {
  * Same ring, with longitudes that go past 180 instead of jumping to -180.
  * A side of exactly 360 degrees is kept: it goes around the world.
  */
-function unwrapRing(ring) {
+function unwrapRing(ring: Ring) {
   let turns = 0;
   return ring.map(([x, y], index) => {
     const step = index === 0 ? 0 : x - ring[index - 1][0];
@@ -42,28 +82,26 @@ function unwrapRing(ring) {
   });
 }
 
-function getBox(positions) {
-  const box = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity };
+function getBox(positions: Position[]) {
+  const box: Box = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity, shortestDegree: 0 };
   for (const [x, y] of positions) {
     box.west = Math.min(box.west, x);
     box.south = Math.min(box.south, y);
     box.east = Math.max(box.east, x);
     box.north = Math.max(box.north, y);
   }
-  // length of a degree of longitude where it is the shortest, relative to the equator
   const farthestLatitude = Math.max(Math.abs(box.south), Math.abs(box.north));
   box.shortestDegree = Math.max(0, Math.cos(degreesToRadians(farthestLatitude)));
   return box;
 }
 
-function getSegments(rings) {
+function getSegments(rings: Ring[]): Segment[] {
   return rings.flatMap((ring) =>
     ring.slice(1).map((end, index) => ({ start: ring[index], end, box: getBox([ring[index], end]) })),
   );
 }
 
-/** Everything the distance calculation needs to know about a polygon, computed only once */
-function preparePolygon(coordinates) {
+function preparePolygon(coordinates: Ring[]): PreparedPolygon {
   coordinates.forEach(checkRingIsClosed);
   const [outline = [], ...holes] = coordinates.map(unwrapRing);
   const { west, east } = getBox(outline);
@@ -84,7 +122,7 @@ function preparePolygon(coordinates) {
 }
 
 /** Lower bound of the distance between two boxes, whatever the turn (360 degrees of longitude) each one is written in */
-function minDistanceBetweenBoxes(box1, box2, units) {
+function minDistanceBetweenBoxes(box1: Box, box2: Box, units: Units) {
   const latitudeGap = Math.max(0, box1.south - box2.north, box2.south - box1.north);
   const eastwardGap = Math.max(box1.west - box2.east, box2.west - box1.east);
   const westwardGap = 360 - Math.max(box1.east, box2.east) + Math.min(box1.west, box2.west);
@@ -103,7 +141,7 @@ function minDistanceBetweenBoxes(box1, box2, units) {
  * Position of the segment [start, end] that is the closest to a position.
  * A degree of longitude gets shorter towards the poles, so longitudes are scaled by the cosine of the latitude.
  */
-function nearestPositionOnSegment(position, { start, end }) {
+function nearestPositionOnSegment(position: Position, { start, end }: Segment): Position {
   const scale = Math.cos((position[1] * Math.PI) / 180);
   const segmentX = (end[0] - start[0]) * scale;
   const segmentY = end[1] - start[1];
@@ -119,11 +157,11 @@ function nearestPositionOnSegment(position, { start, end }) {
 }
 
 /** Which side of the segment a position is on: positive, negative, or 0 when aligned */
-function side({ start, end }, position) {
+function side({ start, end }: Segment, position: Position) {
   return (end[0] - start[0]) * (position[1] - start[1]) - (end[1] - start[1]) * (position[0] - start[0]);
 }
 
-function segmentsCross(segment1, segment2) {
+function segmentsCross(segment1: Segment, segment2: Segment) {
   return (
     side(segment1, segment2.start) * side(segment1, segment2.end) < 0 &&
     side(segment2, segment1.start) * side(segment2, segment1.end) < 0
@@ -131,7 +169,7 @@ function segmentsCross(segment1, segment2) {
 }
 
 /** In how many turns a position is inside a ring (even-odd rule). It can be several when the ring is wider than 360 degrees */
-function countTurnsInside([longitude, y], ring, box) {
+function countTurnsInside([longitude, y]: Position, ring: Ring, box: Box) {
   let count = 0;
   for (let x = longitude + 360 * Math.ceil((box.west - longitude) / 360); x <= box.east; x += 360) {
     let inside = false;
@@ -145,7 +183,7 @@ function countTurnsInside([longitude, y], ring, box) {
   return count;
 }
 
-function isInside(position, { rings, box, hasInside }) {
+function isInside(position: Position, { rings, box, hasInside }: PreparedPolygon) {
   if (!hasInside) return false;
   const [inOutline, ...inHoles] = rings.map((ring) => countTurnsInside(position, ring, box));
   // a hole can be in another turn than the outline around the position, so all the turns are counted together
@@ -153,7 +191,7 @@ function isInside(position, { rings, box, hasInside }) {
 }
 
 /** Minimum distance between two prepared polygons */
-function getDistance(polygon1, polygon2, units) {
+function getDistance(polygon1: PreparedPolygon, polygon2: PreparedPolygon, units: Units) {
   if (isInside(polygon1.rings[0][0], polygon2) || isInside(polygon2.rings[0][0], polygon1)) return 0;
 
   let minDistance = Infinity;
@@ -178,28 +216,26 @@ function getDistance(polygon1, polygon2, units) {
 }
 
 /**
- * Minimum distance between two polygons. It is 0 when they touch or overlap.
- * @param {Array} polygon1 coordinates of the first polygon
- * @param {Array} polygon2 coordinates of the second polygon
- * @param {String} [units=kilometers] can be degrees, radians, miles, or kilometers
- * @returns {Number} minimum distance between the polygons, in the given units
+ * Minimum distance between two polygons, in kilometers unless other units are given. It is 0 when they touch or overlap.
+ * @param polygon1 coordinates of the first polygon
+ * @param polygon2 coordinates of the second polygon
  * @throws {TypeError} when a ring is not closed
  */
-function minDistanceBetweenPolygon(polygon1, polygon2, units = 'kilometers') {
+export function minDistanceBetweenPolygon(
+  polygon1: Position[][],
+  polygon2: Position[][],
+  units: Units = 'kilometers',
+): number {
   return getDistance(preparePolygon(polygon1), preparePolygon(polygon2), units);
 }
 
-/**
- * All the points of a GeoJSON object
- * @param {Object} feature GeoJSON feature or geometry
- * @returns {Object} FeatureCollection of points
- */
-function getAllPoints(feature) {
+/** All the points of a GeoJSON object */
+export function getAllPoints(feature: GeoJSON): FeatureCollection<Point> {
   return featureCollection(coordAll(feature).map((coordinates) => point(coordinates)));
 }
 
-async function groupPolygonsByDistance(polygons, maxDistance, units) {
-  const groups = [];
+async function groupPolygonsByDistance(polygons: Ring[][], maxDistance: number, units: Units) {
+  const groups: Ring[][][] = [];
   let ungrouped = polygons.map(preparePolygon);
   while (ungrouped.length > 0) {
     const group = [ungrouped[0]];
@@ -207,8 +243,8 @@ async function groupPolygonsByDistance(polygons, maxDistance, units) {
     ungrouped = ungrouped.slice(1);
     while (toVisit.length > 0) {
       const [source, ...others] = toVisit;
-      const near = [];
-      const distant = [];
+      const near: PreparedPolygon[] = [];
+      const distant: PreparedPolygon[] = [];
       for (const polygon of ungrouped) {
         const isNear =
           minDistanceBetweenBoxes(source.box, polygon.box, units) <= maxDistance &&
@@ -226,11 +262,8 @@ async function groupPolygonsByDistance(polygons, maxDistance, units) {
   return groups;
 }
 
-/**
- * Outline of a group of polygons
- * @returns {Array} coordinates of one or several polygons
- */
-function getHull(polygons, options) {
+/** Outline of a group of polygons: the coordinates of one or several polygons */
+function getHull(polygons: Ring[][], options: { units: Units; maxEdge: number }): Ring[][] {
   const points = getAllPoints(multiPolygon(polygons));
 
   const concaveHull = concave(points, options);
@@ -246,17 +279,14 @@ function getHull(polygons, options) {
 }
 
 /**
- * Merges the polygons that are near each other into bigger polygons
- * @param {Object} feature GeoJSON feature with a MultiPolygon geometry
- * @param {Object} feature.properties
- * @param {Object} feature.geometry
- * @param {Object} options
- * @param {Number} options.maxDistance distance (in 'units') up to which two polygons are merged. Polygons linked through others can be farther apart.
- * @param {Number} options.maxEdge maximum length (in 'units') of the edges of an outline, ignored when it leaves no triangle to draw: the outline is then convex. Must be greater than maxDistance, else maxDistance + 1 is used.
- * @param {String} [options.units=kilometers] can be degrees, radians, miles, or kilometers
- * @returns {Promise<Object>} feature with a MultiPolygon geometry. It is rejected with a TypeError when the geometry is not a MultiPolygon or when a ring is not closed.
+ * Merges the polygons that are near each other into bigger polygons.
+ * The result keeps the properties, but `null` becomes an empty object.
+ * @returns a promise rejected with a TypeError when the geometry is not a MultiPolygon or when a ring is not closed
  */
-async function mergePolygonsByDistance({ properties, geometry }, { maxDistance, units = 'kilometers', maxEdge }) {
+export async function mergePolygonsByDistance<P extends GeoJsonProperties = GeoJsonProperties>(
+  { properties, geometry }: Feature<MultiPolygon, P>,
+  { maxDistance, units = 'kilometers', maxEdge }: MergeOptions,
+): Promise<Feature<MultiPolygon, P>> {
   if (geometry?.type !== 'MultiPolygon') {
     throw new TypeError(
       `Expected a GeoJSON Feature with a MultiPolygon geometry, got ${geometry?.type ?? 'no geometry'}`,
@@ -272,4 +302,5 @@ async function mergePolygonsByDistance({ properties, geometry }, { maxDistance, 
   );
 }
 
-module.exports = { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints };
+// Without it, `import x from 'merge-polygons'`, valid with version 1, is undefined once compiled by TypeScript or Babel.
+export default { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints };

@@ -1,13 +1,16 @@
-const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { afterEach, beforeEach, describe, it } = require('node:test');
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import type { Feature, MultiPolygon } from 'geojson';
+import packageJson from '../package.json' with { type: 'json' };
 
-const { version } = require('../package.json');
+const { version } = packageJson;
 
-const CLI = path.join(__dirname, '../index.js');
+const CLI = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
 // two squares, 800 m apart
 // prettier-ignore
 const INPUT = JSON.stringify({
@@ -36,7 +39,7 @@ const TRIANGLES = JSON.stringify({
 });
 
 describe('merge-polygons command', () => {
-  let folder;
+  let folder: string;
 
   beforeEach(() => {
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-polygons-'));
@@ -73,7 +76,7 @@ describe('merge-polygons command', () => {
 
     spawnSync(process.execPath, [CLI, '-i', 'squares.geojson'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
@@ -82,7 +85,7 @@ describe('merge-polygons command', () => {
 
     spawnSync(process.execPath, [CLI, '-i', 'triangles.geojson'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     // prettier-ignore
     assert.deepEqual(result.geometry.coordinates, [
       [[[0.044, 0], [0, 0], [-0.001, 0.03], [0.022, 0.015], [0.045, 0.03], [0.044, 0]]],
@@ -105,14 +108,14 @@ describe('merge-polygons command', () => {
   it('should use --maxDistance', () => {
     spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '--maxDistance', '0.7'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
   it('should use --max-distance', () => {
     spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '--max-distance', '0.7'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
@@ -120,7 +123,7 @@ describe('merge-polygons command', () => {
     const args = ['-i', 'input.geojson', '-d', '1', '--max-distance', '0.7'];
     spawnSync(process.execPath, [CLI, ...args], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
@@ -129,7 +132,7 @@ describe('merge-polygons command', () => {
 
     spawnSync(process.execPath, [CLI, '-i', 'triangles.geojson', '--maxEdge', '4.5'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
@@ -138,7 +141,7 @@ describe('merge-polygons command', () => {
 
     spawnSync(process.execPath, [CLI, '-i', 'triangles.geojson', '--max-edge', '4.5'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
@@ -147,35 +150,35 @@ describe('merge-polygons command', () => {
 
     spawnSync(process.execPath, [CLI, '-i', 'triangles.geojson', '-e', '4.5'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
   it('should use --units', () => {
     spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-d', '700', '--units', 'meters'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
   it('should use -u', () => {
     spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-d', '700', '-u', 'meters'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
   it('should accept an equal sign after a short option', () => {
     spawnSync(process.execPath, [CLI, '-i=input.geojson', '-d=0.7'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
   it('should accept a value attached to a short option', () => {
     spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-d0.7'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
@@ -196,7 +199,7 @@ describe('merge-polygons command', () => {
   it('should use the default units when -u= is empty', () => {
     spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-u='], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 1);
   });
 
@@ -219,7 +222,7 @@ describe('merge-polygons command', () => {
   it('should accept a maxDistance of 0', () => {
     spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-d', '0'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
@@ -228,7 +231,7 @@ describe('merge-polygons command', () => {
 
     spawnSync(process.execPath, [CLI, '-i', 'triangles.geojson', '-d', '3', '-e', '0'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    const result: Feature<MultiPolygon> = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
