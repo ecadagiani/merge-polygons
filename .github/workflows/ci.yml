@@ -20,6 +20,15 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # the tests read dist/ directly: this checks main, types, bin and files, on the package that users install
+      - run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          npm install ./merge-polygons-*.tgz
+          node_modules/.bin/merge-polygons --version
+          node -e "require('merge-polygons').mergePolygonsByDistance.name"
+          # npm always packs the files of main and bin: only the types tell that "files" is wrong
+          node -e "require.resolve('merge-polygons/' + require('merge-polygons/package.json').types)"
       # the example has its own dependencies, needed to check its types
-      - run: npm ci --prefix example --ignore-scripts
+      - run: npm ci --prefix example
       - run: npm run typecheck
