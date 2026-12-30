@@ -7,16 +7,16 @@ module.exports = defineConfig(
   js.configs.recommended,
   {
     files: ['**/*.js'],
-    languageOptions: {
-      sourceType: 'commonjs',
-      globals: { __dirname: 'readonly', console: 'readonly', process: 'readonly' },
-    },
+    languageOptions: { sourceType: 'commonjs' },
   },
   {
     files: ['**/*.ts', '**/*.mts'],
     extends: [tseslint.configs.recommended],
     rules: {
       '@typescript-eslint/no-require-imports': ['error', { allow: ['/package\\.json$'] }],
+      // Node.js runs the tests and the example without checking the types: it crashes on a type imported as a value
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/no-import-type-side-effects': 'error',
     },
   },
   {
