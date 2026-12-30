@@ -111,6 +111,17 @@ describe('minDistanceBetweenPolygon', () => {
     assert.equal(minDistanceBetweenPolygon(west, east, 'meters'), 0);
   });
 
+  it('should return the distance when polygons are half a meter apart', () => {
+    // prettier-ignore
+    const west = [[[0, 0], [0.01, 0], [0.01, 0.01], [0, 0.01], [0, 0]]];
+    // prettier-ignore
+    const east = [[[0.010005, 0], [0.02, 0], [0.02, 0.01], [0.010005, 0.01], [0.010005, 0]]];
+
+    const distance = minDistanceBetweenPolygon(west, east, 'meters');
+
+    assert.equal(distance.toFixed(3), '0.556');
+  });
+
   it('should measure to a side that crosses the antimeridian', () => {
     // prettier-ignore
     const crossing = [[[179.8, 0], [-179.8, 0], [-179.8, 0.4], [179.8, 0.4], [179.8, 0]]];
@@ -182,6 +193,15 @@ describe('minDistanceBetweenPolygon', () => {
     assert.equal(minDistanceBetweenPolygon(world, inside), 0);
   });
 
+  it('should return 0 for a polygon inside a box of exactly 180 degrees', () => {
+    // prettier-ignore
+    const half = [[[0, -60], [180, -60], [180, 60], [0, 60], [0, -60]]];
+    // prettier-ignore
+    const inside = [[[50, 0], [51, 0], [51, 1], [50, 1], [50, 0]]];
+
+    assert.equal(minDistanceBetweenPolygon(half, inside), 0);
+  });
+
   it('should return 0 for a polygon inside a box a little wider than the world', () => {
     // prettier-ignore
     const wide = [[[-181, -10], [181, -10], [181, 10], [-181, 10], [-181, -10]]];
@@ -232,6 +252,19 @@ describe('minDistanceBetweenPolygon', () => {
     assert.throws(() => minDistanceBetweenPolygon(SQUARE, open), {
       name: 'TypeError',
       message: 'Expected the first and last positions of a ring to be the same, got [0,0] and [0,1]',
+    });
+  });
+
+  it('should reject a hole that is not closed', () => {
+    // prettier-ignore
+    const openHole = [
+      [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]],
+      [[1, 1], [1, 2], [2, 2], [2, 1]],
+    ];
+
+    assert.throws(() => minDistanceBetweenPolygon(SQUARE, openHole), {
+      name: 'TypeError',
+      message: 'Expected the first and last positions of a ring to be the same, got [1,1] and [2,1]',
     });
   });
 
@@ -301,6 +334,19 @@ describe('mergePolygonsByDistance', () => {
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
+  it('should read maxDistance in the given units', async () => {
+    // 0.49 miles apart, or 0.79 km
+    const feature = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: [SQUARE, SQUARE_800M_EAST] },
+    };
+
+    const result = await mergePolygonsByDistance(feature, { maxDistance: 0.6, maxEdge: 5, units: 'miles' });
+
+    assert.equal(result.geometry.coordinates.length, 1);
+  });
+
   it('should merge polygons that are only linked by a third one', async () => {
     // prettier-ignore
     const middle = [[[0.04, 45], [0.05, 45], [0.05, 45.01], [0.04, 45.01], [0.04, 45]]];
@@ -345,6 +391,22 @@ describe('mergePolygonsByDistance', () => {
     assert.equal(result.geometry.coordinates.length, 1);
   });
 
+  it('should merge polygons that touch, except for the rounding, when maxDistance is 0', async () => {
+    // prettier-ignore
+    const west = [[[0.5, 0], [0.6, 0], [0.6, 0.1], [0.5, 0.1], [0.5, 0]]];
+    // prettier-ignore
+    const east = [[[0.6000000000000001, 0], [0.7, 0], [0.7, 0.1], [0.6000000000000001, 0.1], [0.6000000000000001, 0]]];
+    const feature = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: [west, east] },
+    };
+
+    const result = await mergePolygonsByDistance(feature, { maxDistance: 0, maxEdge: 50 });
+
+    assert.equal(result.geometry.coordinates.length, 1);
+  });
+
   it('should merge polygons that are only near at their end closest to the pole', async () => {
     // 39 km apart at latitude 88, and 2 km at latitude 89.9
     // prettier-ignore
@@ -358,6 +420,22 @@ describe('mergePolygonsByDistance', () => {
     };
 
     const result = await mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 300 });
+
+    assert.equal(result.geometry.coordinates.length, 1);
+  });
+
+  it('should merge polygons that are only near at their southern end in the southern hemisphere', async () => {
+    // prettier-ignore
+    const west = [[[-70, -52], [-69, -52], [-69, -45], [-70, -45], [-70, -52]]];
+    // prettier-ignore
+    const east = [[[-68.95, -52], [-68, -52], [-68, -45], [-68.95, -45], [-68.95, -52]]];
+    const feature = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: [west, east] },
+    };
+
+    const result = await mergePolygonsByDistance(feature, { maxDistance: 3.6, maxEdge: 5000 });
 
     assert.equal(result.geometry.coordinates.length, 1);
   });
@@ -376,6 +454,39 @@ describe('mergePolygonsByDistance', () => {
     const result = await mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 });
 
     assert.equal(result.geometry.coordinates.length, 1);
+  });
+
+  it('should merge near polygons when the one east of the antimeridian is listed first', async () => {
+    // prettier-ignore
+    const east = [[[-179.99, 0], [-179.98, 0], [-179.98, 0.01], [-179.99, 0.01], [-179.99, 0]]];
+    // prettier-ignore
+    const west = [[[179.98, 0], [179.99, 0], [179.99, 0.01], [179.98, 0.01], [179.98, 0]]];
+    const feature = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: [east, west] },
+    };
+
+    const result = await mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 5 });
+
+    assert.equal(result.geometry.coordinates.length, 1);
+  });
+
+  it('should return the original longitudes of a polygon that crosses the antimeridian', async () => {
+    // prettier-ignore
+    const crossing = [[[179.9, -17], [-179.9, -17], [-179.9, -16.8], [179.9, -16.8], [179.9, -17]]];
+    const feature = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiPolygon', coordinates: [crossing] },
+    };
+
+    const result = await mergePolygonsByDistance(feature, { maxDistance: 4, maxEdge: 100 });
+
+    // prettier-ignore
+    assert.deepEqual(result.geometry.coordinates, [
+      [[[-179.9, -16.8], [179.9, -16.8], [179.9, -17], [-179.9, -17], [-179.9, -16.8]]],
+    ]);
   });
 
   it('should visit the neighbors of a polygon just found before the others', async () => {
