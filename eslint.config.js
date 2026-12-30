@@ -10,5 +10,10 @@ module.exports = [
       sourceType: 'commonjs',
       globals: { __dirname: 'readonly', console: 'readonly', process: 'readonly' },
     },
+    rules: {
+      'prefer-const': 'error',
+      'no-var': 'error',
+      'prefer-template': 'error',
+    },
   },
 ];

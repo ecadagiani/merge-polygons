@@ -10,7 +10,7 @@ async function main() {
   const { 'result.geojson': buffer } = await mapshaper.applyCommands(
     `${exampleFilePath} -dissolve2 gap-fill-area=5km2 -o result.geojson`,
   );
-  let result = JSON.parse(buffer.toString());
+  const result = JSON.parse(buffer.toString());
   if (result.geometries[0].type === 'Polygon') {
     geoValue.geometry.coordinates = [result.geometries[0].coordinates];
   } else {
