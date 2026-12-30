@@ -33,7 +33,7 @@ function parseLength(name, value) {
 }
 
 function parseOptions(args) {
-  const config = {
+  const { values } = parseArgs({
     // parseArgs does not support "-d=4", which the previous versions accepted. An empty value needs its own argument,
     // else parseArgs takes the next word.
     args: args.flatMap((arg) => (/^-[a-z]=$/.test(arg) ? [arg.slice(0, 2), ''] : arg.replace(/^(-[a-z])=/, '$1'))),
@@ -45,15 +45,8 @@ function parseOptions(args) {
       maxEdge: { type: 'string', short: 'e' },
       'max-edge': { type: 'string' },
       units: { type: 'string', short: 'u' },
-      help: { type: 'boolean', short: 'h' },
-      version: { type: 'boolean' },
     },
-  };
-  // the help and the version are printed even when another option is invalid
-  const { help, version: showVersion } = parseArgs({ ...config, strict: false }).values;
-  if (help || showVersion) return { help, showVersion };
-
-  const { values } = parseArgs(config);
+  });
   return {
     input: values.input,
     output: values.output || DEFAULTS.output,
@@ -64,15 +57,18 @@ function parseOptions(args) {
 }
 
 async function start() {
-  const { help, showVersion, input, output, ...mergeOptions } = parseOptions(process.argv.slice(2));
-  if (help) {
+  const args = process.argv.slice(2);
+  // read before the parsing, to answer even when another option is invalid
+  if (args.includes('--help') || args.includes('-h')) {
     console.log(HELP);
     return;
   }
-  if (showVersion) {
+  if (args.includes('--version')) {
     console.log(version);
     return;
   }
+
+  const { input, output, ...mergeOptions } = parseOptions(args);
   if (!input) {
     throw new Error('Please provide input file path with --input');
   }

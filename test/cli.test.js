@@ -246,12 +246,33 @@ describe('merge-polygons command', () => {
     assert.match(stdout, /Usage: merge-polygons -i <input> \[options\]/);
   });
 
+  it('should print the help with -h', () => {
+    const { status, stdout } = spawnSync(process.execPath, [CLI, '-h'], { encoding: 'utf8' });
+
+    assert.equal(status, 0);
+    assert.match(stdout, /Usage: merge-polygons -i <input> \[options\]/);
+  });
+
+  it('should print the help when --help follows an option without its value', () => {
+    const { status, stdout } = spawnSync(process.execPath, [CLI, '-d', '--help'], { encoding: 'utf8' });
+
+    assert.equal(status, 0);
+    assert.match(stdout, /Usage: merge-polygons -i <input> \[options\]/);
+  });
+
   it('should print the help when a length is negative', () => {
     const args = ['--help', '-d', '-2'];
     const { status, stdout } = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
 
     assert.equal(status, 0);
     assert.match(stdout, /Usage: merge-polygons -i <input> \[options\]/);
+  });
+
+  it('should print the version when --version follows an option without its value', () => {
+    const { status, stdout } = spawnSync(process.execPath, [CLI, '-i', '--version'], { encoding: 'utf8' });
+
+    assert.equal(status, 0);
+    assert.equal(stdout, `${version}\n`);
   });
 
   it('should print the version when a length is not a number', () => {
