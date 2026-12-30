@@ -9,6 +9,8 @@ Merge non-contiguous GeoJSON polygons into multiple concave polygons based on th
 
 Requires Node.js 18.11 or later.
 
+Coming from version 1? Read the [changelog](https://github.com/ecadagiani/merge-polygons/blob/main/CHANGELOG.md).
+
 ## Usage
 
 The input is a GeoJSON `Feature` with a `MultiPolygon` geometry, and so is the output.
@@ -55,8 +57,10 @@ The TypeScript types are included.
 
 ## Tips
 
-- `maxEdge` also applies to the sides of your polygons: in a merged group, the parts whose points are farther apart than `maxEdge` are cut out. If a large polygon with long straight sides disappears from the result, increase `maxEdge`.
-- To improve performance, simplify your geometry before merging it. Example with `mapshaper` and `@turf/simplify`:
+- Every polygon is redrawn from its points, even one that is merged with no other: its holes and its hollow parts can be filled.
+- `maxEdge` also applies to the sides of your polygons: the parts whose points are farther apart than `maxEdge` are cut out. If a large polygon with long straight sides disappears from the result, increase `maxEdge`.
+- The outline of a group on both sides of the 180° meridian is wrong when its longitudes jump from 180 to -180. To avoid it, write the longitudes past 180 (181 instead of -179).
+- To improve performance, simplify your geometry before merging it, for example with `mapshaper` and `@turf/simplify`. This is the `mapshaper` step:
 
 ```javascript
 const { 'result.geojson': buffer } = await mapshaper.applyCommands(
@@ -64,7 +68,7 @@ const { 'result.geojson': buffer } = await mapshaper.applyCommands(
 );
 ```
 
-See [`example/example.mts`](https://github.com/ecadagiani/merge-polygons/blob/main/example/example.mts) for the complete code.
+It returns a `GeometryCollection`, which `mergePolygonsByDistance` refuses: put its coordinates in a `Feature` first. See [`example/example.mts`](https://github.com/ecadagiani/merge-polygons/blob/main/example/example.mts) for the complete code.
 
 ## Example
 
@@ -93,12 +97,15 @@ cd example && npm install && npm start
 
 ## Development
 
-The code is in `src/`. `npm test` compiles it to `dist/`, then tests the result.
+The code is in `src/`. `npm test` compiles it to `dist/`, then tests the result. See [Example](#example) for the versions of Node.js and npm.
 
 ```bash
+npm install
 npm test
 npm run lint
 ```
+
+`npm run format` fixes the formatting.
 
 To check the types of the sources, the tests and the example, install the dependencies of the example first:
 
