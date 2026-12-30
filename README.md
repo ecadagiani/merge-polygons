@@ -65,7 +65,11 @@ See [`example/example.js`](https://github.com/ecadagiani/merge-polygons/blob/mai
 
 ## Example
 
-Clone the repository, then:
+Clone the repository, then install the dependencies (npm 11.10 or later):
+
+```bash
+npm install
+```
 
 **Test from the command**:
 
@@ -76,7 +80,7 @@ npx merge-polygons -i example/example.geojson -o example/example_merged.geojson 
 **Test from code** (Node.js 20.11 or later, required by `mapshaper`):
 
 ```bash
-npm install && cd example && npm install && npm start
+cd example && npm install && npm start
 ```
 
 > This will launch `example/example.js`, which simplifies `example_complex.geojson` and merges its polygons.
