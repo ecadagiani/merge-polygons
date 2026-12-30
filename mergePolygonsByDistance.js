@@ -1,27 +1,88 @@
-const turf = require('@turf/turf');
-const { flattenDepth } = require('lodash');
-const BPromise = require('bluebird');
+const { setImmediate: nextTurn } = require('node:timers/promises');
+const { concave } = require('@turf/concave');
+const { convex } = require('@turf/convex');
+const { distance } = require('@turf/distance');
+const { featureCollection, multiPolygon, point } = require('@turf/helpers');
+const { coordAll } = require('@turf/meta');
 
-function removePolygonHoles(polygon) {
-  return [polygon[0]];
+/**
+ * Longitude difference, taken on the short side of the antimeridian
+ * @returns {Number} degrees, between -180 and 180
+ */
+function longitudeDelta(from, to) {
+  const delta = to - from;
+  if (delta > 180) return delta - 360;
+  if (delta < -180) return delta + 360;
+  return delta;
 }
 
 /**
- * calcul the minimum distance between two polygons
- * @param {Array} polygon1 first polygon
- * @param {Array} polygon2 second polygon
- * @param {Number} [units=kilometers] can be degrees, radians, miles, or kilometers. Default 'kilometers'
- * @returns {Number} minimum distance between polygons, in kilometers
+ * Position of the segment [start, end] that is the closest to a position.
+ * A degree of longitude gets shorter towards the poles, so longitudes are scaled by the cosine of the latitude.
+ */
+function nearestPositionOnSegment(position, start, end) {
+  const scale = Math.cos((position[1] * Math.PI) / 180);
+  const segmentX = longitudeDelta(start[0], end[0]) * scale;
+  const segmentY = end[1] - start[1];
+  const lengthSquared = segmentX ** 2 + segmentY ** 2;
+  if (lengthSquared === 0) return start;
+
+  const positionX = longitudeDelta(start[0], position[0]) * scale;
+  const positionY = position[1] - start[1];
+  const ratio = (positionX * segmentX + positionY * segmentY) / lengthSquared;
+  if (ratio <= 0) return start;
+  if (ratio >= 1) return end;
+  return [start[0] + ratio * longitudeDelta(start[0], end[0]), start[1] + ratio * segmentY];
+}
+
+/** Which side of the line (start, end) a position is on: positive, negative, or 0 when aligned */
+function side(start, end, position) {
+  return (end[0] - start[0]) * (position[1] - start[1]) - (end[1] - start[1]) * (position[0] - start[0]);
+}
+
+function segmentsCross([start1, end1], [start2, end2]) {
+  return (
+    side(start1, end1, start2) * side(start1, end1, end2) < 0 &&
+    side(start2, end2, start1) * side(start2, end2, end1) < 0
+  );
+}
+
+function getSegments(polygon) {
+  return polygon.flatMap((ring) => ring.slice(1).map((end, index) => [ring[index], end]));
+}
+
+/** Even-odd rule: a position in a hole is outside the polygon */
+function isInside([x, y], segments) {
+  const crossed = segments.filter(
+    ([[x1, y1], [x2, y2]]) => y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1),
+  );
+  return crossed.length % 2 === 1;
+}
+
+/**
+ * calcul the minimum distance between two polygons. It is 0 when they touch or overlap.
+ * @param {Array} polygon1 coordinates of the first polygon
+ * @param {Array} polygon2 coordinates of the second polygon
+ * @param {String} [units=kilometers] can be degrees, radians, miles, or kilometers. Default 'kilometers'
+ * @returns {Number} minimum distance between polygons, in the given units
  */
 function minDistanceBetweenPolygon(polygon1, polygon2, units = 'kilometers') {
-  const pointsPolygon1 = flattenDepth(removePolygonHoles(polygon1), 1);
-  const lineToCompare = turf.polygonToLine(turf.polygon(removePolygonHoles(polygon2)));
-  let distance = Infinity;
-  pointsPolygon1.forEach((point) => {
-    const d = turf.pointToLineDistance(point, lineToCompare, { units });
-    if (d < distance) { distance = d; }
-  });
-  return distance;
+  const segments1 = getSegments(polygon1);
+  const segments2 = getSegments(polygon2);
+  if (isInside(polygon1[0][0], segments2) || isInside(polygon2[0][0], segments1)) return 0;
+
+  let minDistance = Infinity;
+  for (const segment1 of segments1) {
+    for (const segment2 of segments2) {
+      if (segmentsCross(segment1, segment2)) return 0;
+      minDistance = Math.min(
+        minDistance,
+        distance(segment1[0], nearestPositionOnSegment(segment1[0], ...segment2), { units }),
+        distance(segment2[0], nearestPositionOnSegment(segment2[0], ...segment1), { units }),
+      );
+    }
+  }
+  return minDistance;
 }
 
 /**
@@ -30,86 +91,79 @@ function minDistanceBetweenPolygon(polygon1, polygon2, units = 'kilometers') {
  * @returns {Object} and featureCollection of feature points
  */
 function getAllPoints(feature) {
-  const points = turf.coordAll(feature);
-  return turf.featureCollection(points.map(turf.point));
+  return featureCollection(coordAll(feature).map((coordinates) => point(coordinates)));
+}
+
+async function groupPolygonsByDistance(polygons, maxDistance, units) {
+  const groups = [];
+  let ungrouped = polygons;
+  while (ungrouped.length > 0) {
+    const group = [ungrouped[0]];
+    let toVisit = [ungrouped[0]];
+    ungrouped = ungrouped.slice(1);
+    while (toVisit.length > 0) {
+      const [source, ...others] = toVisit;
+      const near = [];
+      const distant = [];
+      for (const polygon of ungrouped) {
+        const isNear = minDistanceBetweenPolygon(source, polygon, units) <= maxDistance;
+        (isNear ? near : distant).push(polygon);
+      }
+      group.push(...near);
+      toVisit = [...near, ...others];
+      ungrouped = distant;
+      // let the other tasks of the process run during long merges
+      await nextTurn();
+    }
+    groups.push(group);
+  }
+  return groups;
+}
+
+/**
+ * Outline of a group of polygons
+ * @returns {Array} coordinates of one or several polygons
+ */
+function getHull(polygons, options) {
+  const points = getAllPoints(multiPolygon(polygons));
+
+  const concaveHull = concave(points, options);
+  if (concaveHull?.geometry.type === 'MultiPolygon') return concaveHull.geometry.coordinates;
+  if (concaveHull) return [concaveHull.geometry.coordinates];
+
+  // every edge is longer than maxEdge
+  const convexHull = convex(points);
+  if (convexHull) return [convexHull.geometry.coordinates];
+
+  // the points are all aligned: there is no area to outline
+  return polygons;
 }
 
 /**
  * regroup all near polygons together, and create one big polygon
- * @param {Object} feature
+ * @param {Object} feature feature of type multiPolygon
  * @param {Object} feature.properties
  * @param {Object} feature.geometry
  * @param {Object} options
- * @param {Number} options.maxDistance distance in kilometers to consider polygons belonging to the same group
- * @param {Number} options.maxEdge the length (in 'units') of an edge necessary for part of the hull to become concave. Cannot be lower than maxDistance + 1.
+ * @param {Number} options.maxDistance distance (in 'units') to consider polygons belonging to the same group
+ * @param {Number} options.maxEdge the length (in 'units') of an edge necessary for part of the hull to become concave. Must be greater than maxDistance, else maxDistance + 1 is used.
  * @param {Number} [options.units=kilometers] can be degrees, radians, miles, or kilometers. Default 'kilometers'
  * @returns {Object} feature of type multiPolygon
  */
 async function mergePolygonsByDistance({ properties, geometry }, { maxDistance, units = 'kilometers', maxEdge }) {
-  // polygonsToCheck is an array of all ungrouped polygons. Each time we find a group for a polygon, we remove it from this array
-  // at the end of this function, polygonsToCheck need to be empty
-  let polygonsToCheck = Array.from(geometry.coordinates);
-  // array of group of polygons => [ [...group1Polygons], [...group2Polygons], ... ],
-  const polygonsGroup = [];
-
-  // recursive function, get an sourcePolygon and find all the polygons from this group.
-  // Add the polygons on polygonsGroup array at the groupIndex
-  async function addClosenessPolygonToGroup(groupIndex, sourcePolygon) {
-    const { closenessPolygons, distantPolygons } = await BPromise.reduce(
-      polygonsToCheck,
-      async (accumulator, polygon) => {
-        const distance = minDistanceBetweenPolygon(sourcePolygon, polygon, units);
-        if (distance <= maxDistance) {
-          accumulator.closenessPolygons.push(polygon);
-        } else {
-          accumulator.distantPolygons.push(polygon);
-        }
-        return accumulator;
-      },
-      { closenessPolygons: [], distantPolygons: [] },
-    );
-    if (closenessPolygons.length === 0) return;
-
-    polygonsGroup[groupIndex].push(...closenessPolygons);
-    polygonsToCheck = distantPolygons;
-
-    await BPromise.each(
-      closenessPolygons,
-      (closenessPolygon) => addClosenessPolygonToGroup(groupIndex, closenessPolygon),
+  if (geometry?.type !== 'MultiPolygon') {
+    throw new TypeError(
+      `Expected a GeoJSON Feature with a MultiPolygon geometry, got ${geometry?.type ?? 'no geometry'}`,
     );
   }
+  const groups = await groupPolygonsByDistance(geometry.coordinates, maxDistance, units);
+  // a maxEdge lower than maxDistance would cut the links between the polygons of a group
+  const hullOptions = { units, maxEdge: maxDistance >= maxEdge ? maxDistance + 1 : maxEdge };
 
-  // loop while polygonsToCheck is not empty. At each iteration find all the polygons of an group.
-  // one iteration per group
-  while (polygonsToCheck.length > 0) {
-    // the first poly is always a non grouped polygon (because all polygon grouped is removed from polygonsToCheck)
-    const actualPoly = polygonsToCheck[0];
-    // create a new group
-    polygonsGroup.push([actualPoly]);
-    // remove from polygonsToCheck
-    polygonsToCheck.splice(0, 1);
-    // find all the polygon for this new group
-    const groupIndex = polygonsGroup.length - 1;
-    await addClosenessPolygonToGroup(groupIndex, actualPoly);
-  }
-
-  // create the concave polygon for each group
-  const simplifiedPolygons = polygonsGroup.map((polygons) => {
-    // extract all points, concave need only point
-    const allPoints = getAllPoints(turf.multiPolygon(polygons));
-    const polygonsFeature = turf.concave(
-      allPoints,
-      // maxEdge cannot be lower than mergePolygonGroupMaxDistance, else create fake polygon with wrong coord
-      { units, maxEdge: maxDistance >= maxEdge ? maxDistance + 1 : maxEdge },
-    );
-    if (polygonsFeature) return polygonsFeature.geometry.coordinates;
-
-    // if concave fail, use convex
-    const convexPolygon = turf.convex(allPoints);
-    return convexPolygon.geometry.coordinates;
-  });
-
-  return turf.multiPolygon(simplifiedPolygons, properties);
+  return multiPolygon(
+    groups.flatMap((polygons) => getHull(polygons, hullOptions)),
+    properties,
+  );
 }
 
 module.exports = { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints };
