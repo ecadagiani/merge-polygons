@@ -28,7 +28,8 @@ Options:
   -e, --maxEdge      the length (in 'units') of an edge necessary for part of
                      the hull to become concave. Must be greater than
                      maxDistance, else maxDistance + 1 is used.     [default: 5]
-  -u, --units        can be degrees, radians, miles, or kilometers
+  -u, --units        can be kilometers, meters, centimeters, millimeters, miles,
+                     nauticalmiles, yards, feet, inches, degrees, or radians
                                                          [default: "kilometers"]
   -h, --help         Show help
       --version      Show version number
