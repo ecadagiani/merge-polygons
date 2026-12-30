@@ -182,6 +182,24 @@ describe('minDistanceBetweenPolygon', () => {
     assert.equal(minDistanceBetweenPolygon(world, inside), 0);
   });
 
+  it('should return 0 for a polygon inside a box a little wider than the world', () => {
+    // prettier-ignore
+    const wide = [[[-181, -10], [181, -10], [181, 10], [-181, 10], [-181, -10]]];
+    // prettier-ignore
+    const inside = [[[179.5, 0], [179.6, 0], [179.6, 0.1], [179.5, 0.1], [179.5, 0]]];
+
+    assert.equal(minDistanceBetweenPolygon(wide, inside), 0);
+  });
+
+  it('should return 0 for a polygon inside a box that goes twice around the world', () => {
+    // prettier-ignore
+    const twice = [[[-360, -85], [360, -85], [360, 85], [-360, 85], [-360, -85]]];
+    // prettier-ignore
+    const inside = [[[10, 0], [11, 0], [11, 1], [10, 1], [10, 0]]];
+
+    assert.equal(minDistanceBetweenPolygon(twice, inside), 0);
+  });
+
   it('should measure to the edge of a hole that crosses the antimeridian in a box around the world', () => {
     // prettier-ignore
     const world = [

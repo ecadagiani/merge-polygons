@@ -130,19 +130,26 @@ function segmentsCross(segment1, segment2) {
   );
 }
 
-/** Even-odd rule: a position in a hole is outside the polygon */
-function isInside([longitude, y], { segments, box, hasInside }) {
-  if (!hasInside) return false;
-  let inside = false;
-  // try the position in every turn that the polygon covers
+/** In how many turns a position is inside a ring (even-odd rule). It can be several when the ring is wider than 360 degrees */
+function countTurnsInside([longitude, y], ring, box) {
+  let count = 0;
   for (let x = longitude + 360 * Math.ceil((box.west - longitude) / 360); x <= box.east; x += 360) {
-    for (const { start, end } of segments) {
-      const [x1, y1] = start;
-      const [x2, y2] = end;
+    let inside = false;
+    for (let index = 1; index < ring.length; index++) {
+      const [x1, y1] = ring[index - 1];
+      const [x2, y2] = ring[index];
       if (y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)) inside = !inside;
     }
+    if (inside) count++;
   }
-  return inside;
+  return count;
+}
+
+function isInside(position, { rings, box, hasInside }) {
+  if (!hasInside) return false;
+  const [inOutline, ...inHoles] = rings.map((ring) => countTurnsInside(position, ring, box));
+  // a hole can be in another turn than the outline around the position, so all the turns are counted together
+  return inOutline > inHoles.reduce((sum, count) => sum + count, 0);
 }
 
 /** Minimum distance between two prepared polygons */
