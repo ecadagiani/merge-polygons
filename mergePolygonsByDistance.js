@@ -2,61 +2,163 @@ const { setImmediate: nextTurn } = require('node:timers/promises');
 const { concave } = require('@turf/concave');
 const { convex } = require('@turf/convex');
 const { distance } = require('@turf/distance');
-const { featureCollection, multiPolygon, point } = require('@turf/helpers');
+const {
+  convertLength,
+  degreesToRadians,
+  featureCollection,
+  multiPolygon,
+  point,
+  radiansToLength,
+} = require('@turf/helpers');
 const { coordAll } = require('@turf/meta');
 
+// larger than the rounding of any distance, so that a shortcut never skips the nearest side
+const ROUNDING_MARGIN_KM = 0.001;
+// two polygons closer than this touch
+const TOUCHING_KM = 1e-9;
+
+function moveRing(ring, turns) {
+  return turns === 0 ? ring : ring.map(([x, y]) => [x + turns * 360, y]);
+}
+
 /**
- * Longitude difference, taken on the short side of the antimeridian
- * @returns {Number} degrees, between -180 and 180
+ * Same ring, with longitudes that go past 180 instead of jumping to -180.
+ * A side of exactly 360 degrees is kept: it goes around the world.
  */
-function longitudeDelta(from, to) {
-  const delta = to - from;
-  if (delta > 180) return delta - 360;
-  if (delta < -180) return delta + 360;
-  return delta;
+function unwrapRing(ring) {
+  let turns = 0;
+  return ring.map(([x, y], index) => {
+    const step = index === 0 ? 0 : x - ring[index - 1][0];
+    if (Math.abs(step) > 180 && Math.abs(step) < 360) turns -= Math.sign(step);
+    return [x + turns * 360, y];
+  });
+}
+
+function getBox(positions) {
+  const box = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity };
+  for (const [x, y] of positions) {
+    box.west = Math.min(box.west, x);
+    box.south = Math.min(box.south, y);
+    box.east = Math.max(box.east, x);
+    box.north = Math.max(box.north, y);
+  }
+  // length of a degree of longitude where it is the shortest, relative to the equator
+  const farthestLatitude = Math.max(Math.abs(box.south), Math.abs(box.north));
+  box.shortestDegree = Math.max(0, Math.cos(degreesToRadians(farthestLatitude)));
+  return box;
+}
+
+function getSegments(rings) {
+  return rings.flatMap((ring) =>
+    ring.slice(1).map((end, index) => ({ start: ring[index], end, box: getBox([ring[index], end]) })),
+  );
+}
+
+/** Everything the distance calculation needs to know about a polygon, computed only once */
+function preparePolygon(coordinates) {
+  const [outline = [], ...holes] = coordinates.map(unwrapRing);
+  const { west, east } = getBox(outline);
+  const rings = [outline];
+  for (const hole of holes) {
+    const holeBox = getBox(hole);
+    // a hole can be written one turn away from its outline
+    rings.push(moveRing(hole, Math.round((west + east - holeBox.west - holeBox.east) / 720)));
+  }
+  return {
+    coordinates,
+    rings,
+    segments: getSegments(rings),
+    box: getBox(rings.flat()),
+    // a ring around a pole ends one turn away from its start, so it has no inside in longitude and latitude
+    hasInside: rings.every((ring) => ring[0]?.[0] === ring[ring.length - 1]?.[0]),
+  };
+}
+
+/** Lower bound of the distance between two boxes, whatever the turn (360 degrees of longitude) each one is written in */
+function minDistanceBetweenBoxes(box1, box2, units) {
+  const latitudeGap = Math.max(0, box1.south - box2.north, box2.south - box1.north);
+  const eastwardGap = Math.max(box1.west - box2.east, box2.west - box1.east);
+  const westwardGap = 360 - Math.max(box1.east, box2.east) + Math.min(box1.west, box2.west);
+  const longitudeGap = Math.max(0, Math.min(eastwardGap, westwardGap));
+  // haversine formula, with the smallest value of each term
+  const haversine =
+    Math.sin(degreesToRadians(latitudeGap) / 2) ** 2 +
+    Math.sin(degreesToRadians(longitudeGap) / 2) ** 2 * box1.shortestDegree * box2.shortestDegree;
+  return (
+    radiansToLength(2 * Math.asin(Math.min(1, Math.sqrt(haversine))), units) -
+    convertLength(ROUNDING_MARGIN_KM, 'kilometers', units)
+  );
 }
 
 /**
  * Position of the segment [start, end] that is the closest to a position.
  * A degree of longitude gets shorter towards the poles, so longitudes are scaled by the cosine of the latitude.
  */
-function nearestPositionOnSegment(position, start, end) {
+function nearestPositionOnSegment(position, { start, end }) {
   const scale = Math.cos((position[1] * Math.PI) / 180);
-  const segmentX = longitudeDelta(start[0], end[0]) * scale;
+  const segmentX = (end[0] - start[0]) * scale;
   const segmentY = end[1] - start[1];
   const lengthSquared = segmentX ** 2 + segmentY ** 2;
   if (lengthSquared === 0) return start;
 
-  const positionX = longitudeDelta(start[0], position[0]) * scale;
+  const positionX = (position[0] - start[0]) * scale;
   const positionY = position[1] - start[1];
   const ratio = (positionX * segmentX + positionY * segmentY) / lengthSquared;
   if (ratio <= 0) return start;
   if (ratio >= 1) return end;
-  return [start[0] + ratio * longitudeDelta(start[0], end[0]), start[1] + ratio * segmentY];
+  return [start[0] + ratio * (end[0] - start[0]), start[1] + ratio * segmentY];
 }
 
-/** Which side of the line (start, end) a position is on: positive, negative, or 0 when aligned */
-function side(start, end, position) {
+/** Which side of the segment a position is on: positive, negative, or 0 when aligned */
+function side({ start, end }, position) {
   return (end[0] - start[0]) * (position[1] - start[1]) - (end[1] - start[1]) * (position[0] - start[0]);
 }
 
-function segmentsCross([start1, end1], [start2, end2]) {
+function segmentsCross(segment1, segment2) {
   return (
-    side(start1, end1, start2) * side(start1, end1, end2) < 0 &&
-    side(start2, end2, start1) * side(start2, end2, end1) < 0
+    side(segment1, segment2.start) * side(segment1, segment2.end) < 0 &&
+    side(segment2, segment1.start) * side(segment2, segment1.end) < 0
   );
-}
-
-function getSegments(polygon) {
-  return polygon.flatMap((ring) => ring.slice(1).map((end, index) => [ring[index], end]));
 }
 
 /** Even-odd rule: a position in a hole is outside the polygon */
-function isInside([x, y], segments) {
-  const crossed = segments.filter(
-    ([[x1, y1], [x2, y2]]) => y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1),
-  );
-  return crossed.length % 2 === 1;
+function isInside([longitude, y], { segments, box, hasInside }) {
+  if (!hasInside) return false;
+  let inside = false;
+  // try the position in every turn that the polygon covers
+  for (let x = longitude + 360 * Math.ceil((box.west - longitude) / 360); x <= box.east; x += 360) {
+    for (const { start, end } of segments) {
+      const [x1, y1] = start;
+      const [x2, y2] = end;
+      if (y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/** Minimum distance between two prepared polygons */
+function getDistance(polygon1, polygon2, units) {
+  if (isInside(polygon1.rings[0][0], polygon2) || isInside(polygon2.rings[0][0], polygon1)) return 0;
+
+  let minDistance = Infinity;
+  // compare in every turn that puts the polygons at most half a world apart
+  const firstTurn = Math.ceil((polygon1.box.west - polygon2.box.east - 180) / 360);
+  const lastTurn = Math.floor((polygon1.box.east - polygon2.box.west + 180) / 360);
+  for (let turn = firstTurn; turn <= lastTurn; turn++) {
+    const segments2 = turn === 0 ? polygon2.segments : getSegments(polygon2.rings.map((ring) => moveRing(ring, turn)));
+    for (const segment1 of polygon1.segments) {
+      for (const segment2 of segments2) {
+        if (minDistanceBetweenBoxes(segment1.box, segment2.box, units) >= minDistance) continue;
+        if (segmentsCross(segment1, segment2)) return 0;
+        minDistance = Math.min(
+          minDistance,
+          distance(segment1.start, nearestPositionOnSegment(segment1.start, segment2), { units }),
+          distance(segment2.start, nearestPositionOnSegment(segment2.start, segment1), { units }),
+        );
+      }
+    }
+  }
+  return minDistance < convertLength(TOUCHING_KM, 'kilometers', units) ? 0 : minDistance;
 }
 
 /**
@@ -67,22 +169,7 @@ function isInside([x, y], segments) {
  * @returns {Number} minimum distance between the polygons, in the given units
  */
 function minDistanceBetweenPolygon(polygon1, polygon2, units = 'kilometers') {
-  const segments1 = getSegments(polygon1);
-  const segments2 = getSegments(polygon2);
-  if (isInside(polygon1[0][0], segments2) || isInside(polygon2[0][0], segments1)) return 0;
-
-  let minDistance = Infinity;
-  for (const segment1 of segments1) {
-    for (const segment2 of segments2) {
-      if (segmentsCross(segment1, segment2)) return 0;
-      minDistance = Math.min(
-        minDistance,
-        distance(segment1[0], nearestPositionOnSegment(segment1[0], ...segment2), { units }),
-        distance(segment2[0], nearestPositionOnSegment(segment2[0], ...segment1), { units }),
-      );
-    }
-  }
-  return minDistance;
+  return getDistance(preparePolygon(polygon1), preparePolygon(polygon2), units);
 }
 
 /**
@@ -96,7 +183,7 @@ function getAllPoints(feature) {
 
 async function groupPolygonsByDistance(polygons, maxDistance, units) {
   const groups = [];
-  let ungrouped = polygons;
+  let ungrouped = polygons.map(preparePolygon);
   while (ungrouped.length > 0) {
     const group = [ungrouped[0]];
     let toVisit = [ungrouped[0]];
@@ -106,7 +193,9 @@ async function groupPolygonsByDistance(polygons, maxDistance, units) {
       const near = [];
       const distant = [];
       for (const polygon of ungrouped) {
-        const isNear = minDistanceBetweenPolygon(source, polygon, units) <= maxDistance;
+        const isNear =
+          minDistanceBetweenBoxes(source.box, polygon.box, units) <= maxDistance &&
+          getDistance(source, polygon, units) <= maxDistance;
         (isNear ? near : distant).push(polygon);
       }
       group.push(...near);
@@ -115,7 +204,7 @@ async function groupPolygonsByDistance(polygons, maxDistance, units) {
       // let the other tasks of the process run during long merges
       await nextTurn();
     }
-    groups.push(group);
+    groups.push(group.map(({ coordinates }) => coordinates));
   }
   return groups;
 }
