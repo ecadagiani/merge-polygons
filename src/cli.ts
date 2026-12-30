@@ -6,9 +6,6 @@ import type { Units } from '@turf/helpers';
 import type { Feature, MultiPolygon } from 'geojson';
 import { mergePolygonsByDistance } from './mergePolygonsByDistance';
 
-export { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints } from './mergePolygonsByDistance';
-export type { MergeOptions } from './mergePolygonsByDistance';
-
 // read with require, because the compiler refuses to import a file outside src
 const { version }: { version: string } = require('../package.json');
 
@@ -87,9 +84,7 @@ async function start() {
   fs.writeFileSync(output, JSON.stringify(geoResult));
 }
 
-if (require.main === module) {
-  start().catch((error: Error) => {
-    console.error(`merge-polygons: ${error.message}\nRun merge-polygons --help to see the options.`);
-    process.exitCode = 1;
-  });
-}
+start().catch((error: Error) => {
+  console.error(`merge-polygons: ${error.message}\nRun merge-polygons --help to see the options.`);
+  process.exitCode = 1;
+});

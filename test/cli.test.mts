@@ -10,7 +10,7 @@ import packageJson from '../package.json' with { type: 'json' };
 
 const { version } = packageJson;
 
-const CLI = fileURLToPath(new URL('../dist/index.js', import.meta.url));
+const CLI = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
 // two squares, 800 m apart
 // prettier-ignore
 const INPUT = JSON.stringify({

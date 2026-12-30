@@ -300,3 +300,6 @@ export async function mergePolygonsByDistance<P extends GeoJsonProperties = GeoJ
     properties,
   );
 }
+
+// Without it, `import x from 'merge-polygons'`, valid with version 1, is undefined once compiled by TypeScript or Babel.
+export default { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints };

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { describe, it } from 'node:test';
 import type { Feature, MultiPolygon, Polygon } from 'geojson';
-import { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints } from '../dist/index.js';
+import { mergePolygonsByDistance, minDistanceBetweenPolygon, getAllPoints } from '../dist/mergePolygonsByDistance.js';
 
 // prettier-ignore
 const SQUARE = [[[0, 45], [0.01, 45], [0.01, 45.01], [0, 45.01], [0, 45]]];

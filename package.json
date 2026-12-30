@@ -2,10 +2,10 @@
   "name": "merge-polygons",
   "version": "2.0.0",
   "description": "Merge non-contiguous GeoJSON polygons into multiple concave polygons based on polygons distance.",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "dist/mergePolygonsByDistance.js",
+  "types": "dist/mergePolygonsByDistance.d.ts",
   "scripts": {
-    "build": "tsc --project tsconfig.build.json && node -e \"fs.chmodSync('dist/index.js', 0o755)\"",
+    "build": "tsc --project tsconfig.build.json && node -e \"fs.chmodSync('dist/cli.js', 0o755)\"",
     "test": "npm run build && node --test",
     "typecheck": "npm run build && tsc",
     "lint": "eslint . && prettier --check .",
@@ -13,7 +13,7 @@
     "release": "npm run lint && npm test && npm publish"
   },
   "bin": {
-    "merge-polygons": "dist/index.js"
+    "merge-polygons": "dist/cli.js"
   },
   "repository": {
     "type": "git",

@@ -20,7 +20,6 @@ The functions and the command options keep their names. This is a major version 
 - `mergePolygonsByDistance` and `minDistanceBetweenPolygon` reject a ring whose first and last positions differ, which is not valid GeoJSON. Version 1 only checked some of the polygons.
 - The command help and error messages are in English only.
 - Importing a file of the package by its path, such as `merge-polygons/mergePolygonsByDistance`, no longer works. Import `merge-polygons`, which has the same functions.
-- The package has no default export: use `import { mergePolygonsByDistance } from 'merge-polygons'`. With version 1, `import mergePolygons from 'merge-polygons'` gave all the functions. It still does in Node.js, but it can be `undefined` in code compiled by TypeScript, Babel or a bundler.
 
 ### Fixed
 
