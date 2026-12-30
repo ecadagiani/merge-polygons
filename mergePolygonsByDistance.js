@@ -251,8 +251,8 @@ function getHull(polygons, options) {
  * @param {Object} feature.properties
  * @param {Object} feature.geometry
  * @param {Object} options
- * @param {Number} options.maxDistance maximum distance (in 'units') between two polygons of the same group
- * @param {Number} options.maxEdge maximum length (in 'units') of the edges used to draw the outline of a group. Must be greater than maxDistance, else maxDistance + 1 is used.
+ * @param {Number} options.maxDistance distance (in 'units') up to which two polygons are merged. Polygons linked through others can be farther apart.
+ * @param {Number} options.maxEdge maximum length (in 'units') of the edges of an outline, ignored when it leaves no triangle to draw: the outline is then convex. Must be greater than maxDistance, else maxDistance + 1 is used.
  * @param {String} [options.units=kilometers] can be degrees, radians, miles, or kilometers
  * @returns {Promise<Object>} feature with a MultiPolygon geometry. It is rejected with a TypeError when the geometry is not a MultiPolygon or when a ring is not closed.
  */

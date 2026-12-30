@@ -418,7 +418,7 @@ describe('mergePolygonsByDistance', () => {
   });
 
   it('should read maxEdge in the given units', async () => {
-    // the sides are 1112 m long, more than maxEdge: the result is the convex outline
+    // the north-south sides are 1112 m long, more than maxEdge: the result is the convex outline
     const feature = {
       type: 'Feature',
       properties: {},
