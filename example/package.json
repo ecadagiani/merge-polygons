@@ -2,9 +2,9 @@
   "name": "example",
   "version": "1.0.0",
   "description": "",
-  "main": "example.js",
+  "main": "example.mts",
   "scripts": {
-    "start": "node example.js"
+    "start": "node example.mts"
   },
   "author": "Eden Cadagiani",
   "license": "MIT",
