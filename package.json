@@ -5,7 +5,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc --project tsconfig.build.json",
+    "build": "tsc --project tsconfig.build.json && node -e \"fs.chmodSync('dist/index.js', 0o755)\"",
     "test": "npm run build && node --test",
     "typecheck": "npm run build && tsc",
     "lint": "eslint . && prettier --check .",
