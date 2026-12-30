@@ -116,6 +116,14 @@ describe('merge-polygons command', () => {
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
+  it('should use the last length when -d and --max-distance are both given', () => {
+    const args = ['-i', 'input.geojson', '-d', '1', '--max-distance', '0.7'];
+    spawnSync(process.execPath, [CLI, ...args], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    assert.equal(result.geometry.coordinates.length, 2);
+  });
+
   it('should use --maxEdge', () => {
     fs.writeFileSync(path.join(folder, 'triangles.geojson'), TRIANGLES);
 

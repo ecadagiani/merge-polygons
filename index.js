@@ -36,22 +36,23 @@ function parseOptions(args) {
   const { values } = parseArgs({
     // parseArgs does not support "-d=4", which the previous versions accepted. An empty value needs its own argument,
     // else parseArgs takes the next word.
-    args: args.flatMap((arg) => (/^-[a-z]=$/.test(arg) ? [arg.slice(0, 2), ''] : arg.replace(/^(-[a-z])=/, '$1'))),
+    args: args
+      .flatMap((arg) => (/^-[a-z]=$/.test(arg) ? [arg.slice(0, 2), ''] : arg.replace(/^(-[a-z])=/, '$1')))
+      // one name per option, so that the last value given wins
+      .map((arg) => arg.replace(/^--max-distance(?==|$)/, '--maxDistance').replace(/^--max-edge(?==|$)/, '--maxEdge')),
     options: {
       input: { type: 'string', short: 'i' },
       output: { type: 'string', short: 'o' },
       maxDistance: { type: 'string', short: 'd' },
-      'max-distance': { type: 'string' },
       maxEdge: { type: 'string', short: 'e' },
-      'max-edge': { type: 'string' },
       units: { type: 'string', short: 'u' },
     },
   });
   return {
     input: values.input,
     output: values.output || DEFAULTS.output,
-    maxDistance: parseLength('maxDistance', values.maxDistance ?? values['max-distance'] ?? DEFAULTS.maxDistance),
-    maxEdge: parseLength('maxEdge', values.maxEdge ?? values['max-edge'] ?? DEFAULTS.maxEdge),
+    maxDistance: parseLength('maxDistance', values.maxDistance ?? DEFAULTS.maxDistance),
+    maxEdge: parseLength('maxEdge', values.maxEdge ?? DEFAULTS.maxEdge),
     units: values.units || DEFAULTS.units,
   };
 }
