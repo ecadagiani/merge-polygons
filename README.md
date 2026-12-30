@@ -65,7 +65,9 @@ See [`example/example.js`](https://github.com/ecadagiani/merge-polygons/blob/mai
 
 ## Example
 
-Clone the repository, then install the dependencies (npm 11.10 or later):
+Working in the repository, for this example or for development, requires npm 11.10 or later, which Node.js 24 includes since version 24.14.1.
+
+Clone the repository, then install the dependencies:
 
 ```bash
 npm install
@@ -77,7 +79,7 @@ npm install
 npx merge-polygons -i example/example.geojson -o example/example_merged.geojson --maxDistance 4 --maxEdge 6 --units kilometers
 ```
 
-**Test from code** (Node.js 20.11 or later, required by `mapshaper`):
+**Test from code**:
 
 ```bash
 cd example && npm install && npm start
@@ -86,8 +88,6 @@ cd example && npm install && npm start
 > This will launch `example/example.js`, which simplifies `example_complex.geojson` and merges its polygons.
 
 ## Development
-
-Requires npm 11.10 or later.
 
 ```bash
 npm test
