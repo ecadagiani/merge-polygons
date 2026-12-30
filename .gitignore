@@ -1,5 +1,4 @@
 **/.DS_Store
-test/*
 
 
 # Logs
@@ -106,3 +105,9 @@ dist
 
 # TernJS port file
 .tern-port
+
+# AI agent files, generated locally
+.claude/
+.cursor/
+.github/instructions/
+.github/skills/

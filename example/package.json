@@ -9,8 +9,9 @@
   "author": "Eden Cadagiani",
   "license": "MIT",
   "dependencies": {
-    "@turf/turf": "6.5.0",
-    "mapshaper": "0.6.29",
-    "merge-polygons": "^1.1.3"
-  }
+    "@turf/simplify": "^7.5.1",
+    "mapshaper": "^0.8.26",
+    "merge-polygons": "file:.."
+  },
+  "private": true
 }
