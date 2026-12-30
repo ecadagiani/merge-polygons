@@ -21,6 +21,19 @@ const INPUT = JSON.stringify({
     ],
   },
 });
+// two triangles that share a corner: 4.9 km between their other corners at the bottom, 5.1 km at the top
+// prettier-ignore
+const TRIANGLES = JSON.stringify({
+  type: 'Feature',
+  properties: {},
+  geometry: {
+    type: 'MultiPolygon',
+    coordinates: [
+      [[[0, 0], [0.022, 0.015], [-0.001, 0.03], [0, 0]]],
+      [[[0.022, 0.015], [0.044, 0], [0.045, 0.03], [0.022, 0.015]]],
+    ],
+  },
+});
 
 describe('merge-polygons command', () => {
   let folder;
@@ -34,33 +47,125 @@ describe('merge-polygons command', () => {
     fs.rmSync(folder, { recursive: true });
   });
 
-  it('should merge within 4 km into output.geojson by default', () => {
+  it('should write the result to output.geojson by default', () => {
     const { status } = spawnSync(process.execPath, [CLI, '-i', 'input.geojson'], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(status, 0);
-    assert.equal(result.geometry.coordinates.length, 1);
+    assert.equal(fs.existsSync(path.join(folder, 'output.geojson')), true);
   });
 
-  it('should use the long options', () => {
-    const args = ['--input=input.geojson', '--output', 'out.json', '--maxDistance', '700', '--maxEdge', '900'];
-    spawnSync(process.execPath, [CLI, ...args, '--units', 'meters'], { cwd: folder });
+  it('should merge the polygons up to 4 km apart by default', () => {
+    // three squares: 3.9 km between the first two, 4.1 km between the last two
+    // prettier-ignore
+    const squares = {
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [[[0, 0], [0.01, 0], [0.01, 0.01], [0, 0.01], [0, 0]]],
+          [[[0.045, 0], [0.055, 0], [0.055, 0.01], [0.045, 0.01], [0.045, 0]]],
+          [[[0.092, 0], [0.102, 0], [0.102, 0.01], [0.092, 0.01], [0.092, 0]]],
+        ],
+      },
+    };
+    fs.writeFileSync(path.join(folder, 'squares.geojson'), JSON.stringify(squares));
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'out.json'), 'utf8'));
+    spawnSync(process.execPath, [CLI, '-i', 'squares.geojson'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
-  it('should use the short options, with or without an equal sign', () => {
-    const args = ['-i=input.geojson', '-o', 'out.json', '-d=700', '-e900', '-u', 'meters'];
+  it('should cut the edges longer than 5 km by default', () => {
+    fs.writeFileSync(path.join(folder, 'triangles.geojson'), TRIANGLES);
+
+    spawnSync(process.execPath, [CLI, '-i', 'triangles.geojson'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    // prettier-ignore
+    assert.deepEqual(result.geometry.coordinates, [
+      [[[0.044, 0], [0, 0], [-0.001, 0.03], [0.022, 0.015], [0.045, 0.03], [0.044, 0]]],
+    ]);
+  });
+
+  it('should write the result to the path of --output', () => {
+    const args = ['--input=input.geojson', '--output', 'out.json'];
     spawnSync(process.execPath, [CLI, ...args], { cwd: folder });
 
-    const result = JSON.parse(fs.readFileSync(path.join(folder, 'out.json'), 'utf8'));
+    assert.equal(fs.existsSync(path.join(folder, 'out.json')), true);
+  });
+
+  it('should write the result to the path of -o', () => {
+    spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-o', 'out.json'], { cwd: folder });
+
+    assert.equal(fs.existsSync(path.join(folder, 'out.json')), true);
+  });
+
+  it('should use --maxDistance', () => {
+    spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '--maxDistance', '0.7'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
   });
 
-  it('should use the kebab-case options', () => {
-    const args = ['-i', 'input.geojson', '--max-distance', '0.7', '--max-edge', '0.9'];
-    spawnSync(process.execPath, [CLI, ...args], { cwd: folder });
+  it('should use --max-distance', () => {
+    spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '--max-distance', '0.7'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    assert.equal(result.geometry.coordinates.length, 2);
+  });
+
+  it('should use --maxEdge', () => {
+    fs.writeFileSync(path.join(folder, 'triangles.geojson'), TRIANGLES);
+
+    spawnSync(process.execPath, [CLI, '-i', 'triangles.geojson', '--maxEdge', '4.5'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    assert.equal(result.geometry.coordinates.length, 2);
+  });
+
+  it('should use --max-edge', () => {
+    fs.writeFileSync(path.join(folder, 'triangles.geojson'), TRIANGLES);
+
+    spawnSync(process.execPath, [CLI, '-i', 'triangles.geojson', '--max-edge', '4.5'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    assert.equal(result.geometry.coordinates.length, 2);
+  });
+
+  it('should use -e', () => {
+    fs.writeFileSync(path.join(folder, 'triangles.geojson'), TRIANGLES);
+
+    spawnSync(process.execPath, [CLI, '-i', 'triangles.geojson', '-e', '4.5'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    assert.equal(result.geometry.coordinates.length, 2);
+  });
+
+  it('should use --units', () => {
+    spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-d', '700', '--units', 'meters'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    assert.equal(result.geometry.coordinates.length, 2);
+  });
+
+  it('should use -u', () => {
+    spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-d', '700', '-u', 'meters'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    assert.equal(result.geometry.coordinates.length, 2);
+  });
+
+  it('should accept an equal sign after a short option', () => {
+    spawnSync(process.execPath, [CLI, '-i=input.geojson', '-d=0.7'], { cwd: folder });
+
+    const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
+    assert.equal(result.geometry.coordinates.length, 2);
+  });
+
+  it('should accept a value attached to a short option', () => {
+    spawnSync(process.execPath, [CLI, '-i', 'input.geojson', '-d0.7'], { cwd: folder });
 
     const result = JSON.parse(fs.readFileSync(path.join(folder, 'output.geojson'), 'utf8'));
     assert.equal(result.geometry.coordinates.length, 2);
