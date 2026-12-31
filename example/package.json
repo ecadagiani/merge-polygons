@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@turf/simplify": "^7.5.1",
-    "mapshaper": "^0.8.26",
+    "mapshaper": "^0.8.27",
     "merge-polygons": "file:.."
   },
   "private": true
